@@ -46,7 +46,7 @@ le jeton de renouvellement hors de portée de JavaScript.
 | 5 | Parcours de compte | Terminée |
 | 6 | Tâches | Terminée |
 | 7 | Grille hebdomadaire | Terminée |
-| 8 | Compte et RGPD | À faire |
+| 8 | Compte et RGPD | Terminée |
 | 9 | Accessibilité, tests de bout en bout et audit | À faire |
 | 10 | Conteneurisation et déploiement | À faire |
 
@@ -212,13 +212,13 @@ signalé sans corrompre l'affichage.
 
 **Objectif :** donner à l'utilisateur la maîtrise de son compte et de ses données.
 
-- [ ] Rédiger `frontend/docs/steps/step-8.md`
-- [ ] Afficher le profil (`GET /users/me`)
-- [ ] Changer le mot de passe avec réauthentification, puis reconnecter l'utilisateur
-- [ ] Télécharger l'export des données sans jamais placer de jeton dans une URL
-- [ ] Supprimer le compte avec réauthentification et confirmation explicite
-- [ ] Effacer tout état local après une suppression ou une révocation
-- [ ] Tester chaque parcours et l'état du navigateur après suppression
+- [x] Rédiger `frontend/docs/steps/step-8.md`
+- [x] Afficher le profil (`GET /users/me`)
+- [x] Changer le mot de passe avec réauthentification, puis reconnecter l'utilisateur
+- [x] Télécharger l'export des données sans jamais placer de jeton dans une URL
+- [x] Supprimer le compte avec réauthentification et confirmation explicite
+- [x] Effacer tout état local après une suppression ou une révocation
+- [x] Tester chaque parcours et l'état du navigateur après suppression
 
 **Terminé lorsque :** après suppression du compte, plus aucune donnée de l'utilisateur ne subsiste
 dans l'onglet ni dans les autres onglets ouverts.

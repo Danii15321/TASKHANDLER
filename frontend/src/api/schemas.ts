@@ -57,6 +57,17 @@ export const LoginRequestSchema = z.strictObject({
 });
 export type LoginRequest = z.infer<typeof LoginRequestSchema>;
 
+// Corps de `POST /users/me/password` : le mot de passe actuel est la réauthentification.
+export const PasswordChangeRequestSchema = z.strictObject({
+  current_password: z.string().min(1).max(PASSWORD_MAX_LENGTH),
+  new_password: z.string().max(PASSWORD_MAX_LENGTH),
+});
+
+// Corps de `DELETE /users/me`.
+export const AccountDeletionRequestSchema = z.strictObject({
+  password: z.string().min(1).max(PASSWORD_MAX_LENGTH),
+});
+
 // Réponse de la connexion et du renouvellement. `strictObject` : un champ inattendu (par exemple
 // un jeton de renouvellement réapparu dans le corps) fait rejeter la réponse entière.
 export const TokenResponseSchema = z.strictObject({
@@ -231,3 +242,32 @@ export const PlanningResponseSchema = z.strictObject({
   entries: z.array(PlanningEntrySchema).max(MAX_PLANNING_ENTRIES),
 });
 export type PlanningResponse = z.infer<typeof PlanningResponseSchema>;
+
+// --- Compte -------------------------------------------------------------------------------------
+
+// Vue publique du compte. `strictObject` : une empreinte de mot de passe qui apparaîtrait par
+// erreur ferait rejeter la réponse.
+export const UserReadSchema = z.strictObject({
+  id: z.uuid(),
+  email: z.string().min(1).max(EMAIL_MAX_LENGTH),
+  email_verified_at: TimestampSchema.nullable(),
+  created_at: TimestampSchema,
+});
+export type UserRead = z.infer<typeof UserReadSchema>;
+
+// Export des données personnelles (RGPD, articles 15 et 20). Les tâches y ont la même forme que
+// dans `GET /tasks/{id}` ; les sessions n'y portent que des dates, jamais de jeton.
+export const AccountExportSchema = z.strictObject({
+  exported_at: TimestampSchema,
+  account: UserReadSchema,
+  tasks: z.array(TaskReadSchema),
+  sessions: z.array(
+    z.strictObject({
+      created_at: TimestampSchema,
+      expires_at: TimestampSchema,
+      revoked_at: TimestampSchema.nullable(),
+      revocation_reason: z.string().nullable(),
+    }),
+  ),
+});
+export type AccountExport = z.infer<typeof AccountExportSchema>;

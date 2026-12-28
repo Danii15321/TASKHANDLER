@@ -269,6 +269,31 @@ describe("createHttpClient", () => {
 
   // requires : rien.
   // assigns  : rien.
+  // ensures  : l'appelant peut relever la taille et le délai pour une réponse longue, comme
+  //            l'export du compte ; la limite relevée reste une limite.
+  test("applique les limites propres à une requête", async () => {
+    const long = JSON.stringify("x".repeat(1_000_001));
+    const request = {
+      method: "GET",
+      path: "/api/v1/users/me/export",
+      schema: z.string(),
+      timeoutMs: 60_000,
+    } as const;
+    const headers = { "content-type": "application/json" };
+
+    const accepted = clientReturning(new Response(long, { headers }));
+    expect(await accepted.client.request({ ...request, maxResponseChars: 2_000_000 })).toHaveLength(
+      1_000_001,
+    );
+    const refused = clientReturning(new Response(long, { headers }));
+    const error = await apiErrorOf(
+      refused.client.request({ ...request, maxResponseChars: 1_000_002 }),
+    );
+    expect(error.kind).toBe("invalid_response");
+  });
+
+  // requires : rien.
+  // assigns  : rien.
   // ensures  : une annulation voulue par l'appelant est relayée telle quelle, pas déguisée.
   test("relaie l'annulation demandée par l'appelant", async () => {
     const controller = new AbortController();

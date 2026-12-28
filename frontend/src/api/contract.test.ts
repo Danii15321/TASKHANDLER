@@ -8,8 +8,11 @@ import { z } from "zod";
 import contract from "@/api/openapi.json";
 import {
   AcceptedResponseSchema,
+  AccountDeletionRequestSchema,
+  AccountExportSchema,
   ForgotPasswordRequestSchema,
   LoginRequestSchema,
+  PasswordChangeRequestSchema,
   PlanningEntrySchema,
   PlanningResponseSchema,
   ProblemSchema,
@@ -25,6 +28,7 @@ import {
   TaskSummarySchema,
   TaskUpdateSchema,
   TokenResponseSchema,
+  UserReadSchema,
   VerifyEmailRequestSchema,
 } from "@/api/schemas";
 
@@ -139,6 +143,10 @@ describe("contrat OpenAPI", () => {
     ["TaskRead", TaskReadSchema, "output"],
     ["TaskSummary", TaskSummarySchema, "output"],
     ["TaskPage", TaskPageSchema, "output"],
+    ["PasswordChangeRequest", PasswordChangeRequestSchema, "input"],
+    ["AccountDeletionRequest", AccountDeletionRequestSchema, "input"],
+    ["UserRead", UserReadSchema, "output"],
+    ["AccountExport", AccountExportSchema, "output"],
     ["TaskDaySlot", TaskDaySlotSchema, "input"],
     ["TaskDayStatusUpdate", TaskDayStatusUpdateSchema, "input"],
     ["PlanningEntry", PlanningEntrySchema, "output"],

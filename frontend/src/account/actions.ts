@@ -69,7 +69,7 @@ export const MESSAGES = {
 // requires : `formData` vient d'un formulaire ; `name` est le nom d'un champ.
 // assigns  : rien.
 // ensures  : renvoie la valeur texte du champ, ou `""` s'il est absent ou n'est pas du texte.
-function text(formData: FormData, name: string): string {
+export function text(formData: FormData, name: string): string {
   const value = formData.get(name);
   return typeof value === "string" ? value : "";
 }
@@ -117,7 +117,7 @@ function fieldFailure(email: string, fields: FieldErrors): FormState {
 // assigns  : rien.
 // ensures  : renvoie le message à afficher pour une erreur commune à tous les formulaires : délai
 //            précis pour une limite atteinte, message générique sinon.
-function commonMessage(error: unknown): string {
+export function commonMessage(error: unknown): string {
   if (error instanceof ApiError && error.kind === "rate_limited") {
     return error.retryAfterSeconds === undefined
       ? userMessage(error)
@@ -136,7 +136,7 @@ function failure(email: string, message: string): FormState {
 // requires : `error` a été levée par un appel à l'API ; `kind` une catégorie d'erreur.
 // assigns  : rien.
 // ensures  : vrai si `error` est une `ApiError` de cette catégorie.
-function isKind(error: unknown, kind: ApiError["kind"]): boolean {
+export function isKind(error: unknown, kind: ApiError["kind"]): boolean {
   return error instanceof ApiError && error.kind === kind;
 }
 

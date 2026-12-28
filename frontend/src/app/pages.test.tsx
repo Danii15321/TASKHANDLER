@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, test, vi } from "vitest";
 
+import AccountPage from "@/app/account/page";
 import ErrorPage from "@/app/error";
 import GlobalError from "@/app/global-error";
 import RootLayout from "@/app/layout";
@@ -95,6 +96,7 @@ describe("pages de compte", () => {
     [TasksPage, "Mes tâches"],
     [NewTaskPage, "Nouvelle tâche"],
     [PlanningPage, "Ma semaine"],
+    [AccountPage, "Mon compte"],
   ])("%#", (Page, title) => {
     const html = renderToStaticMarkup(<Page />);
 

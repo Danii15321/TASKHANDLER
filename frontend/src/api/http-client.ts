@@ -14,7 +14,7 @@ export const CSRF_HEADER = { name: "X-CSRF-Protection", value: "1" } as const;
 // Délai maximal d'une requête : au-delà, l'utilisateur reçoit une erreur claire plutôt qu'une
 // attente sans fin.
 const DEFAULT_TIMEOUT_MS = 10_000;
-// Taille maximale d'un corps de réponse lu : une réponse démesurée est refusée sans être analysée.
+// Taille maximale d'un corps de réponse lu, sauf demande contraire de l'appelant : une réponse démesurée est refusée sans être analysée.
 const MAX_RESPONSE_CHARS = 1_000_000;
 
 export type HttpMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
@@ -33,6 +33,9 @@ export interface ApiRequest<T> {
   // navigateur envoie et accepte alors les cookies, et l'en-tête anti-CSRF est ajouté.
   readonly withSessionCookie?: boolean;
   readonly signal?: AbortSignal;
+  // Limites propres à une route dont la réponse est légitimement longue (l'export du compte).
+  readonly timeoutMs?: number;
+  readonly maxResponseChars?: number;
 }
 
 // Client HTTP : une seule opération, `request`.
@@ -61,11 +64,14 @@ function buildUrl(path: string, apiOrigin: string): string {
   return url.toString();
 }
 
-// requires : `response` est une réponse reçue de l'API.
+// requires : `response` est une réponse reçue de l'API ; `maxChars` est positif.
 // assigns  : consomme le corps de la réponse.
 // ensures  : renvoie le JSON du corps ; `undefined` pour `204` ; lève `ApiError` si le corps
 //            n'est pas du JSON, ou s'il est démesuré.
-async function readBody(response: Response): Promise<unknown> {
+async function readBody(
+  response: Response,
+  maxChars: number = MAX_RESPONSE_CHARS,
+): Promise<unknown> {
   if (response.status === 204) {
     return undefined;
   }
@@ -74,7 +80,7 @@ async function readBody(response: Response): Promise<unknown> {
     throw new ApiError("invalid_response", { status: response.status });
   }
   const text = await response.text();
-  if (text.length > MAX_RESPONSE_CHARS) {
+  if (text.length > maxChars) {
     throw new ApiError("invalid_response", { status: response.status });
   }
   try {
@@ -135,7 +141,7 @@ export function createHttpClient(options: {
         headers.set(CSRF_HEADER.name, CSRF_HEADER.value);
       }
 
-      const timeout = AbortSignal.timeout(timeoutMs);
+      const timeout = AbortSignal.timeout(request.timeoutMs ?? timeoutMs);
       const signal =
         request.signal === undefined ? timeout : AbortSignal.any([request.signal, timeout]);
 
@@ -166,7 +172,7 @@ export function createHttpClient(options: {
       if (!response.ok) {
         throw await errorFrom(response);
       }
-      const parsed = request.schema.safeParse(await readBody(response));
+      const parsed = request.schema.safeParse(await readBody(response, request.maxResponseChars));
       if (!parsed.success) {
         throw new ApiError("invalid_response", { status: response.status });
       }

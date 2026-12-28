@@ -48,6 +48,7 @@ export function SiteHeader(): ReactNode {
           <>
             <Link href="/planning">Ma semaine</Link>
             <Link href="/tasks">Mes tâches</Link>
+            <Link href="/account">Mon compte</Link>
             <button
               type="button"
               disabled={pending}

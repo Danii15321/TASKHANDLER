@@ -44,9 +44,14 @@ const TRANSIENT_KINDS: ReadonlySet<ApiErrorKind> = new Set([
 // `unknown` : pas encore vérifiée ; `unreachable` : l'API n'a pas pu répondre, nouvel essai prévu.
 export type SessionStatus = "unknown" | "authenticated" | "anonymous" | "unreachable";
 
+// Raison d'une fin de session voulue par l'utilisateur, à lui confirmer sur la page de connexion.
+// Elle vit en mémoire : ni l'adresse de la page ni l'historique n'en gardent trace.
+export type SessionEndReason = "account_deleted" | "password_changed";
+
 // État public de la session. Il ne contient jamais le jeton.
 export interface SessionSnapshot {
   readonly status: SessionStatus;
+  readonly endReason?: SessionEndReason;
 }
 
 // Messages échangés entre onglets, validés à la réception comme toute donnée extérieure.
@@ -69,6 +74,13 @@ export type Scheduler = (callback: () => void, delayMs: number) => () => void;
 // Requête authentifiée : le jeton et le cookie sont gérés par le gestionnaire, pas par l'appelant.
 export type AuthenticatedRequest<T> = Omit<ApiRequest<T>, "accessToken" | "withSessionCookie">;
 
+// Changement de mot de passe : `email` sert à rouvrir la session avec le nouveau.
+export interface PasswordChange {
+  readonly email: string;
+  readonly currentPassword: string;
+  readonly newPassword: string;
+}
+
 // Opérations offertes à l'application.
 export interface SessionManager {
   getSnapshot(): SessionSnapshot;
@@ -77,6 +89,8 @@ export interface SessionManager {
   login(credentials: LoginRequest): Promise<void>;
   logout(): Promise<void>;
   logoutAll(): Promise<void>;
+  changePassword(change: PasswordChange): Promise<void>;
+  deleteAccount(password: string): Promise<void>;
   request<T>(request: AuthenticatedRequest<T>): Promise<T>;
   dispose(): void;
 }
@@ -112,10 +126,10 @@ export function createSessionManager(deps: {
 
   // requires : rien.
   // assigns  : `snapshot` ; prévient les abonnés.
-  // ensures  : publie le nouvel état s'il diffère de l'actuel.
-  function setStatus(status: SessionStatus): void {
+  // ensures  : publie le nouvel état s'il diffère de l'actuel, avec sa raison éventuelle.
+  function setStatus(status: SessionStatus, endReason?: SessionEndReason): void {
     if (snapshot.status !== status) {
-      snapshot = { status };
+      snapshot = endReason === undefined ? { status } : { status, endReason };
       for (const listener of listeners) {
         listener();
       }
@@ -133,10 +147,10 @@ export function createSessionManager(deps: {
   // requires : rien.
   // assigns  : `accessToken`, `cancelTimer`, `snapshot`.
   // ensures  : oublie le jeton, annule tout renouvellement programmé et publie `status`.
-  function forget(status: SessionStatus): void {
+  function forget(status: SessionStatus, endReason?: SessionEndReason): void {
     accessToken = undefined;
     clearTimer();
-    setStatus(status);
+    setStatus(status, endReason);
   }
 
   // requires : `tokens` a été validé par `TokenResponseSchema`.
@@ -196,6 +210,45 @@ export function createSessionManager(deps: {
       }
     })();
     return refreshing;
+  }
+
+  // requires : `credentials` respecte les limites de l'API.
+  // assigns  : ouvre une session ; prévient les autres onglets.
+  // ensures  : garde le jeton d'accès en mémoire ; lève `ApiError` en cas d'échec.
+  async function openSession(credentials: LoginRequest): Promise<void> {
+    const tokens = await deps.http.request({
+      method: "POST",
+      path: `${API_PREFIX}/auth/login`,
+      schema: TokenResponseSchema,
+      body: credentials,
+      withSessionCookie: true,
+    });
+    accept(tokens);
+    deps.channel.postMessage({ type: "login" });
+  }
+
+  // requires : `request` décrit une route authentifiée de l'API.
+  // assigns  : peut renouveler la session.
+  // ensures  : envoie la requête avec le jeton d'accès ; sur un `401`, renouvelle une seule fois
+  //            puis réessaie une seule fois ; lève `ApiError("unauthorized")` si la session est
+  //            perdue.
+  async function send<T>(request: AuthenticatedRequest<T>): Promise<T> {
+    const firstToken = currentToken() ?? ((await refresh()) ? currentToken() : undefined);
+    if (firstToken === undefined) {
+      throw new ApiError("unauthorized");
+    }
+    try {
+      return await deps.http.request({ ...request, accessToken: firstToken });
+    } catch (error) {
+      if (!(error instanceof ApiError) || error.kind !== "unauthorized") {
+        throw error;
+      }
+      const secondToken = (await refresh()) ? currentToken() : undefined;
+      if (secondToken === undefined) {
+        throw error;
+      }
+      return await deps.http.request({ ...request, accessToken: secondToken });
+    }
   }
 
   // requires : `path` est la route de déconnexion voulue.
@@ -276,15 +329,7 @@ export function createSessionManager(deps: {
       if (!body.success) {
         throw new ApiError("validation");
       }
-      const tokens = await deps.http.request({
-        method: "POST",
-        path: `${API_PREFIX}/auth/login`,
-        schema: TokenResponseSchema,
-        body: body.data,
-        withSessionCookie: true,
-      });
-      accept(tokens);
-      deps.channel.postMessage({ type: "login" });
+      await openSession(body.data);
     },
 
     // requires : rien.
@@ -301,29 +346,68 @@ export function createSessionManager(deps: {
       return closeSession(`${API_PREFIX}/auth/logout-all`);
     },
 
-    // requires : `request` décrit une route authentifiée de l'API.
-    // assigns  : peut renouveler la session.
-    // ensures  : envoie la requête avec le jeton d'accès ; sur un `401`, renouvelle une seule
-    //            fois puis réessaie une seule fois ; lève `ApiError("unauthorized")` si la
-    //            session est perdue.
-    async request<T>(request: AuthenticatedRequest<T>): Promise<T> {
-      const firstToken = currentToken() ?? ((await refresh()) ? currentToken() : undefined);
-      if (firstToken === undefined) {
-        throw new ApiError("unauthorized");
-      }
+    // requires : `change` vient du formulaire du compte ; `email` est l'adresse de ce compte.
+    // assigns  : change le mot de passe ; l'API coupe toutes les sessions, y compris celle-ci ;
+    //            en ouvre une nouvelle sur cet appareil.
+    // ensures  : lève `ApiError`, sans rien changer, si l'API refuse. Sinon le mot de passe est
+    //            changé ; si la reconnexion échoue, la session est effacée partout avec la raison
+    //            `password_changed`, plutôt que de laisser croire à un échec du changement.
+    async changePassword(change: PasswordChange): Promise<void> {
+      await send({
+        method: "POST",
+        path: `${API_PREFIX}/users/me/password`,
+        schema: z.undefined(),
+        body: { current_password: change.currentPassword, new_password: change.newPassword },
+      });
+      // L'ancien jeton est mort : aucun renouvellement en cours ou programmé ne doit s'en servir.
+      generation += 1;
+      clearTimer();
       try {
-        return await deps.http.request({ ...request, accessToken: firstToken });
-      } catch (error) {
-        if (!(error instanceof ApiError) || error.kind !== "unauthorized") {
-          throw error;
-        }
-        const secondToken = (await refresh()) ? currentToken() : undefined;
-        if (secondToken === undefined) {
-          throw error;
-        }
-        return await deps.http.request({ ...request, accessToken: secondToken });
+        // Sous le verrou des renouvellements : celui d'un autre onglet ne peut pas remplacer le
+        // nouveau cookie par un ancien, arrivé après lui.
+        await deps.locks.request(REFRESH_LOCK_NAME, () =>
+          openSession({ email: change.email, password: change.newPassword }),
+        );
+      } catch {
+        forget("anonymous", "password_changed");
+        deps.channel.postMessage({ type: "logout" });
       }
     },
+
+    // requires : `password` est le mot de passe actuel, saisi par l'utilisateur.
+    // assigns  : supprime le compte ; efface la session de tous les onglets, puis le cookie.
+    // ensures  : lève `ApiError`, compte intact, si l'API refuse. Sinon plus aucun onglet ne garde
+    //            de jeton ni de donnée : les pages privées sont démontées avec la session.
+    async deleteAccount(password: string): Promise<void> {
+      await send({
+        method: "DELETE",
+        path: `${API_PREFIX}/users/me`,
+        schema: z.undefined(),
+        body: { password },
+      });
+      generation += 1;
+      forget("anonymous", "account_deleted");
+      deps.channel.postMessage({ type: "logout" });
+      try {
+        // Le cookie `HttpOnly` survit à la suppression, et ce code ne peut pas l'effacer. Un
+        // renouvellement, forcément refusé, amène l'API à le faire.
+        await deps.locks.request(REFRESH_LOCK_NAME, () =>
+          deps.http.request({
+            method: "POST",
+            path: `${API_PREFIX}/auth/refresh`,
+            schema: TokenResponseSchema,
+            withSessionCookie: true,
+          }),
+        );
+      } catch {
+        // Échec attendu (`401`). En cas de panne, le cookie restant n'ouvre plus rien.
+      }
+    },
+
+    // requires : voir `send`.
+    // assigns  : voir `send`.
+    // ensures  : voir `send`.
+    request: send,
 
     // requires : rien.
     // assigns  : annule le renouvellement programmé, cesse d'écouter le canal et les abonnés.

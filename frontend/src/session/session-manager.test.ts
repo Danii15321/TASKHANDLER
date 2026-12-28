@@ -35,6 +35,13 @@ class FakeApi {
   reuseDetected = 0;
   refreshCalls = 0;
   available = true;
+  // Mot de passe et existence du compte : modifiés par les routes du compte.
+  password = CREDENTIALS.password;
+  accountExists = true;
+  // Faux pour simuler une connexion refusée juste après un changement de mot de passe.
+  loginAvailable = true;
+  // Nombre de cookies effacés par un renouvellement refusé.
+  cookiesCleared = 0;
   // Délai renvoyé en `429` par le renouvellement, ou `undefined` pour ne pas limiter.
   refreshRetryAfter: number | undefined;
   private counter = 0;
@@ -86,6 +93,54 @@ class FakeApi {
     return this.revokedFamilies.has(access.family) ? undefined : access.family;
   }
 
+  // requires : `init` vient du client HTTP ; `field` porte le mot de passe actuel.
+  // assigns  : rien.
+  // ensures  : renvoie le corps si la session et le mot de passe sont bons, l'erreur sinon.
+  private reauthenticate(init: RequestInit, field: string): Record<string, string> | Response {
+    if (this.bearerFamily(init) === undefined) {
+      return problem(401);
+    }
+    const body = z
+      .record(z.string(), z.string())
+      .parse(JSON.parse(typeof init.body === "string" ? init.body : "null"));
+    return body[field] === this.password ? body : problem(403);
+  }
+
+  // requires : rien.
+  // assigns  : révoque toutes les sessions.
+  // ensures  : plus aucun jeton n'est accepté ; le cookie, lui, reste dans le navigateur.
+  private revokeAll(): void {
+    for (const token of this.refreshTokens.values()) {
+      this.revoke(token.family);
+    }
+  }
+
+  // requires : `init` vient du client HTTP.
+  // assigns  : supprime le compte et ses sessions, sans toucher au cookie, comme le backend.
+  // ensures  : renvoie `204`, ou l'erreur de réauthentification.
+  private deleteAccount(init: RequestInit): Response {
+    const body = this.reauthenticate(init, "password");
+    if (body instanceof Response) {
+      return body;
+    }
+    this.accountExists = false;
+    this.revokeAll();
+    return new Response(null, { status: 204 });
+  }
+
+  // requires : `init` vient du client HTTP.
+  // assigns  : change le mot de passe et révoque toutes les sessions, comme le backend.
+  // ensures  : renvoie `204`, ou l'erreur de réauthentification.
+  private changePassword(init: RequestInit): Response {
+    const body = this.reauthenticate(init, "current_password");
+    if (body instanceof Response) {
+      return body;
+    }
+    this.password = body["new_password"] ?? "";
+    this.revokeAll();
+    return new Response(null, { status: 204 });
+  }
+
   // requires : voir `fetch`.
   // assigns  : l'état de la fausse API.
   // ensures  : répond comme le backend.
@@ -104,7 +159,10 @@ class FakeApi {
       const body = z
         .object({ email: z.string(), password: z.string() })
         .parse(JSON.parse(typeof init.body === "string" ? init.body : "null"));
-      if (body.password !== CREDENTIALS.password) {
+      if (!this.loginAvailable) {
+        return problem(503);
+      }
+      if (!this.accountExists || body.password !== this.password) {
         return problem(401);
       }
       return this.issue(this.counter + 1000);
@@ -119,6 +177,9 @@ class FakeApi {
       }
       const stored = cookie === undefined ? undefined : this.refreshTokens.get(cookie);
       if (stored === undefined || stored.state === "revoked") {
+        // Comme le backend : un cookie devenu inutile est effacé par la réponse `401`.
+        this.cookiesCleared += cookie === undefined ? 0 : 1;
+        this.cookie = undefined;
         return problem(401);
       }
       if (stored.state === "rotated") {
@@ -145,6 +206,12 @@ class FakeApi {
         this.cookie = undefined;
       }
       return new Response(null, { status: 204 });
+    }
+    if (path === ME_PATH && init.method === "DELETE") {
+      return this.deleteAccount(init);
+    }
+    if (path === `${ME_PATH}/password`) {
+      return this.changePassword(init);
     }
     if (path === ME_PATH) {
       return this.bearerFamily(init) === undefined ? problem(401) : json({ ok: true });
@@ -669,5 +736,118 @@ describe("gestionnaire de session", () => {
     await session.logout();
 
     expect(listener).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("compte", () => {
+  const NEW_PASSWORD = "falaise orange tambour 2027";
+  const CHANGE = {
+    email: CREDENTIALS.email,
+    currentPassword: CREDENTIALS.password,
+    newPassword: NEW_PASSWORD,
+  };
+
+  // requires : `api` est la fausse API.
+  // assigns  : ouvre une session dans deux onglets.
+  // ensures  : renvoie les deux gestionnaires, connectés à la même session.
+  async function twoTabs(api: FakeApi): Promise<[SessionManager, SessionManager]> {
+    const locks = createLocalLockManager();
+    const bus = new FakeBus();
+    const first = openTab(api, locks, bus).session;
+    const second = openTab(api, locks, bus).session;
+    await first.login(CREDENTIALS);
+    await second.restore();
+    return [first, second];
+  }
+
+  // requires : rien.
+  // assigns  : rien hors du test.
+  // ensures  : après suppression, aucun onglet ne garde de session ni ne peut en rouvrir une ; le
+  //            cookie est effacé ; seul l'onglet d'origine confirme la suppression ; aucun
+  //            renouvellement ne reste programmé.
+  test("la suppression efface la session de tous les onglets et le cookie", async () => {
+    const api = new FakeApi();
+    const [first, second] = await twoTabs(api);
+
+    await first.deleteAccount(CREDENTIALS.password);
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(first.getSnapshot()).toEqual({ status: "anonymous", endReason: "account_deleted" });
+    expect(second.getSnapshot()).toEqual({ status: "anonymous" });
+    expect(api.cookie).toBeUndefined();
+    expect(api.cookiesCleared).toBe(1);
+    expect(vi.getTimerCount()).toBe(0);
+    await expect(readMe(first)).rejects.toMatchObject({ kind: "unauthorized" });
+    await expect(readMe(second)).rejects.toMatchObject({ kind: "unauthorized" });
+  });
+
+  // requires : rien.
+  // assigns  : rien hors du test.
+  // ensures  : un mot de passe faux ne supprime rien et ne ferme aucune session.
+  test("un mot de passe faux laisse le compte et les sessions intacts", async () => {
+    const api = new FakeApi();
+    const [first, second] = await twoTabs(api);
+
+    await expect(first.deleteAccount("mauvais")).rejects.toMatchObject({ kind: "forbidden" });
+    await expect(
+      first.changePassword({ ...CHANGE, currentPassword: "mauvais" }),
+    ).rejects.toMatchObject({ kind: "forbidden" });
+
+    expect(api.accountExists).toBe(true);
+    expect(api.password).toBe(CREDENTIALS.password);
+    expect(first.getSnapshot().status).toBe("authenticated");
+    await expect(readMe(second)).resolves.toEqual({ ok: true });
+  });
+
+  // requires : rien.
+  // assigns  : rien hors du test.
+  // ensures  : une panne survenue juste après la suppression n'est pas prise pour un échec.
+  test("la suppression réussit même si le cookie ne peut pas être effacé", async () => {
+    const api = new FakeApi();
+    const [first] = await twoTabs(api);
+    api.refreshRetryAfter = 60;
+
+    await first.deleteAccount(CREDENTIALS.password);
+
+    expect(first.getSnapshot().endReason).toBe("account_deleted");
+  });
+
+  // requires : rien.
+  // assigns  : rien hors du test.
+  // ensures  : l'onglet reste connecté avec une session neuve, l'autre onglet la rejoint à sa
+  //            requête suivante, et l'ancien cookie n'est jamais réutilisé.
+  test("le changement de mot de passe garde cet appareil connecté", async () => {
+    const api = new FakeApi();
+    const [first, second] = await twoTabs(api);
+
+    await first.changePassword(CHANGE);
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(api.password).toBe(NEW_PASSWORD);
+    expect(first.getSnapshot()).toEqual({ status: "authenticated" });
+    await expect(readMe(first)).resolves.toEqual({ ok: true });
+    await expect(readMe(second)).resolves.toEqual({ ok: true });
+    expect(api.reuseDetected).toBe(0);
+    expect(api.activeFamilies()).toBe(1);
+  });
+
+  // requires : rien.
+  // assigns  : rien hors du test.
+  // ensures  : si la reconnexion échoue, le changement est annoncé comme réussi et tous les
+  //            onglets reviennent à la connexion ; se reconnecter efface la raison.
+  test("un changement suivi d'une reconnexion impossible ferme les sessions", async () => {
+    const api = new FakeApi();
+    const [first, second] = await twoTabs(api);
+    api.loginAvailable = false;
+
+    await first.changePassword(CHANGE);
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(first.getSnapshot()).toEqual({ status: "anonymous", endReason: "password_changed" });
+    expect(second.getSnapshot().status).toBe("anonymous");
+
+    api.loginAvailable = true;
+    await first.login({ email: CREDENTIALS.email, password: NEW_PASSWORD });
+    expect(first.getSnapshot()).toEqual({ status: "authenticated" });
   });
 });

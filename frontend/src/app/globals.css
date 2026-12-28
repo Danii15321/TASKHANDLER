@@ -391,3 +391,18 @@ button[aria-disabled="true"] {
   opacity: 0.6;
   cursor: progress;
 }
+
+/* --- Compte ---------------------------------------------------------------------------------- */
+
+.account {
+  display: grid;
+  gap: 1.5rem;
+}
+
+.account-email {
+  overflow-wrap: anywhere;
+}
+
+label.checkbox {
+  font-weight: 400;
+}
