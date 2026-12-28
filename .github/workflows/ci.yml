@@ -213,9 +213,57 @@ jobs:
         run: pnpm run build
         env:
           NEXT_PUBLIC_API_BASE_URL: https://api.ci.invalid
-      # Une source map publiée révélerait tout le code source au navigateur.
-      - name: Vérifier qu'aucune source map n'est publiée
-        run: test -z "$(find .next/static -name '*.map' -print -quit)"
+      # Source maps, secrets, adresses internes : tout ce qui part vers le navigateur est public.
+      - name: Contrôler les fichiers publics du build
+        run: pnpm run check:bundle
+        env:
+          NEXT_PUBLIC_API_BASE_URL: https://api.ci.invalid
+
+  # Site construit pour la production, vraie API, vrai PostgreSQL, vrai navigateur : isolation entre
+  # utilisateurs, CSP appliquée par Chromium, accessibilité.
+  frontend-e2e:
+    name: frontend-e2e
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: frontend
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Installer uv
+        uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          version: "0.13.7"
+          enable-cache: false
+      - name: Installer Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: frontend/.nvmrc
+          package-manager-cache: false
+      - name: Installer pnpm
+        run: npm install --global "$(node --print 'require("./package.json").packageManager')"
+      - name: Installer les dépendances
+        run: pnpm install --frozen-lockfile
+      # Version de Chromium fixée par celle de Playwright, elle-même dans `pnpm-lock.yaml`.
+      - name: Installer Chromium
+        run: pnpm exec playwright install --with-deps --only-shell chromium
+      # Secrets aléatoires, propres à cette exécution, comme pour les tests du backend.
+      - name: Démarrer PostgreSQL, Redis et Mailpit
+        working-directory: backend
+        run: |
+          scripts/generate-dev-env.sh
+          docker compose --env-file .env.compose up --detach --wait
+          uv run --locked alembic upgrade head
+      # Aucune trace ni capture n'est conservée : elles contiendraient des jetons.
+      - name: Tests de bout en bout
+        run: pnpm run e2e
 
   frontend-audit:
     name: frontend-audit

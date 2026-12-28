@@ -54,6 +54,9 @@ export function buildContentSecurityPolicy(options: ContentSecurityPolicyOptions
     // donnée volée ne peut pas être envoyée vers un serveur tiers par `fetch`.
     ["connect-src", "'self'", apiOrigin],
     ["object-src", "'none'"],
+    // Sans cette ligne, `worker-src` hériterait de `script-src`, et un script de confiance pourrait
+    // lancer un worker depuis n'importe quelle adresse (constat du scan ZAP, phase 9).
+    ["worker-src", "'none'"],
     // Une balise `<base>` injectée pourrait rediriger tous les chemins relatifs.
     ["base-uri", "'none'"],
     ["form-action", "'self'"],

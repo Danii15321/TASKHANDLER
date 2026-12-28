@@ -6,7 +6,7 @@ Le dépôt contient le **backend**, une API REST FastAPI + PostgreSQL, et le **f
 application Next.js qui consomme cette API.
 
 > **État du projet :** API complète, durcie, conteneurisée et restaurable
-> ([roadmap backend](docs/roadmap.md)). Frontend en conception ([roadmap frontend](frontend/roadmap.md)).
+> ([roadmap backend](docs/roadmap.md)). Frontend développé, pas encore déployé ([roadmap](frontend/roadmap.md)).
 
 ---
 

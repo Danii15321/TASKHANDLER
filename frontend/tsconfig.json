@@ -8,6 +8,8 @@
     "moduleResolution": "bundler",
     "jsx": "react-jsx",
     "noEmit": true,
+    // Node.js exécute directement les scripts TypeScript, et exige alors l'extension `.ts`.
+    "allowImportingTsExtensions": true,
     "incremental": true,
     "isolatedModules": true,
     "resolveJsonModule": true,

@@ -47,7 +47,7 @@ le jeton de renouvellement hors de portée de JavaScript.
 | 6 | Tâches | Terminée |
 | 7 | Grille hebdomadaire | Terminée |
 | 8 | Compte et RGPD | Terminée |
-| 9 | Accessibilité, tests de bout en bout et audit | À faire |
+| 9 | Accessibilité, tests de bout en bout et audit | En relecture |
 | 10 | Conteneurisation et déploiement | À faire |
 
 ---
@@ -229,14 +229,16 @@ dans l'onglet ni dans les autres onglets ouverts.
 
 **Objectif :** vérifier l'application entière face à des référentiels, sur la vraie pile.
 
-- [ ] Rédiger `frontend/docs/steps/step-9.md`
-- [ ] Ajouter Playwright et des tests de bout en bout contre l'API et PostgreSQL réels
-- [ ] Vérifier l'isolation entre deux utilisateurs depuis l'interface
-- [ ] Contrôler l'accessibilité (WCAG 2.2 AA) avec un outil automatisé et une revue manuelle
-- [ ] Rechercher dans le bundle de production toute URL interne, secret ou source map
-- [ ] Parcourir les exigences applicables de l'OWASP ASVS côté client
-- [ ] Lancer un scan OWASP ZAP sur le frontend local
-- [ ] Corriger chaque constat ou documenter son acceptation
+- [x] Rédiger `frontend/docs/steps/step-9.md`
+- [x] Ajouter Playwright et des tests de bout en bout contre l'API et PostgreSQL réels
+- [x] Vérifier l'isolation entre deux utilisateurs depuis l'interface
+- [x] Contrôler l'accessibilité (WCAG 2.2 AA) avec un outil automatisé et une revue manuelle
+- [x] Rechercher dans le bundle de production toute URL interne, secret ou source map
+- [x] Parcourir les exigences applicables de l'OWASP ASVS côté client
+- [x] Lancer un scan OWASP ZAP sur le frontend local
+- [x] Corriger chaque constat ou documenter son acceptation
+- [ ] Essayer l'application avec un vrai lecteur d'écran (à faire par une personne)
+- [ ] Obtenir un premier passage vert de `frontend-e2e` sur GitHub, puis la rendre obligatoire
 
 **Terminé lorsque :** chaque constat d'audit a une preuve : test, configuration ou décision écrite.
 

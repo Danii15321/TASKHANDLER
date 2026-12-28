@@ -53,6 +53,7 @@ describe("buildContentSecurityPolicy", () => {
     expect(directive(production, "frame-ancestors")).toEqual(["'none'"]);
     expect(directive(production, "base-uri")).toEqual(["'none'"]);
     expect(directive(production, "object-src")).toEqual(["'none'"]);
+    expect(directive(production, "worker-src")).toEqual(["'none'"]);
     expect(directive(production, "form-action")).toEqual(["'self'"]);
     expect(directive(production, "connect-src")).toEqual(["'self'", API_ORIGIN]);
     expect(directive(production, "upgrade-insecure-requests")).toEqual([]);

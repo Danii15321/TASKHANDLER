@@ -169,5 +169,5 @@ celle de la sonde, tandis que les 15 scripts de Next.js, qui portent le nonce, s
 
 ## Ce que cette phase ne fait pas
 
-Pas de Trusted Types (`require-trusted-types-for`) : leur compatibilité avec React et Next.js sera
-évaluée en phase 9, avec Playwright. Pas de CI (phase 2), pas d'appel à l'API (phase 4).
+Pas de Trusted Types (`require-trusted-types-for`) : évalués en phase 9 avec Playwright, ils sont
+incompatibles avec Next.js 16.4 (détails dans [step-9.md](step-9.md)). Pas de CI (phase 2), pas d'appel à l'API (phase 4).

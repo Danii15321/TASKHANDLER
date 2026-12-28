@@ -2,7 +2,8 @@ import { fileURLToPath } from "node:url";
 
 import { defineConfig } from "vitest/config";
 
-// Les tests vivent à côté du code qu'ils vérifient, dans `src/`. L'environnement `node` suffit :
+// Les tests vivent à côté du code qu'ils vérifient, dans `src/` et `scripts/`. Ceux de bout en bout
+// (`e2e/`) sont lancés par Playwright. L'environnement `node` suffit :
 // les composants sont rendus en HTML statique avec `react-dom/server`, sans DOM simulé.
 export default defineConfig({
   resolve: {
@@ -10,7 +11,7 @@ export default defineConfig({
     alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) },
   },
   test: {
-    include: ["src/**/*.test.ts", "src/**/*.test.tsx"],
+    include: ["src/**/*.test.ts", "src/**/*.test.tsx", "scripts/**/*.test.ts"],
     environment: "node",
     coverage: {
       provider: "v8",
