@@ -44,8 +44,8 @@ le jeton de renouvellement hors de portée de JavaScript.
 | 3 | Adaptation de l'API au navigateur | Terminée |
 | 4 | Client API et gestion de session | Terminée |
 | 5 | Parcours de compte | Terminée |
-| 6 | Tâches | À faire |
-| 7 | Grille hebdomadaire | À faire |
+| 6 | Tâches | Terminée |
+| 7 | Grille hebdomadaire | Terminée |
 | 8 | Compte et RGPD | À faire |
 | 9 | Accessibilité, tests de bout en bout et audit | À faire |
 | 10 | Conteneurisation et déploiement | À faire |
@@ -176,13 +176,13 @@ d'une adresse inconnue, et aucun jeton à usage unique ne reste dans l'historiqu
 
 **Objectif :** gérer ses tâches sans qu'un contenu saisi puisse jamais s'exécuter comme du code.
 
-- [ ] Rédiger `frontend/docs/steps/step-6.md`
-- [ ] Afficher la liste des tâches avec la pagination par curseur de l'API
-- [ ] Créer une tâche avec ses jours, en reprenant les limites de l'API (titre, description, 31 jours)
-- [ ] Afficher le détail d'une tâche, modifier et supprimer avec confirmation
-- [ ] Rendre titres et descriptions comme du texte, jamais comme du HTML ou du Markdown interprété
-- [ ] Gérer les réponses `404` et `409` sans révéler d'information
-- [ ] Tester l'affichage d'une charge XSS, les limites de saisie et les erreurs
+- [x] Rédiger `frontend/docs/steps/step-6.md`
+- [x] Afficher la liste des tâches avec la pagination par curseur de l'API
+- [x] Créer une tâche avec ses jours, en reprenant les limites de l'API (titre, description, 31 jours)
+- [x] Afficher le détail d'une tâche, modifier et supprimer avec confirmation
+- [x] Rendre titres et descriptions comme du texte, jamais comme du HTML ou du Markdown interprété
+- [x] Gérer les réponses `404` et `409` sans révéler d'information
+- [x] Tester l'affichage d'une charge XSS, les limites de saisie et les erreurs
 
 **Terminé lorsque :** une tâche intitulée `<img src=x onerror=alert(1)>` s'affiche telle quelle,
 sans exécution.
@@ -193,15 +193,15 @@ sans exécution.
 
 **Objectif :** la grille visée par le projet : une ligne par jour, une colonne par heure.
 
-- [ ] Rédiger `frontend/docs/steps/step-7.md`
-- [ ] Afficher `GET /planning` sur une semaine, avec navigation bornée à 31 jours
-- [ ] N'afficher que le titre dans la grille ; charger la description au clic
-- [ ] Placer, déplacer et retirer une tâche d'un jour, avec heure de début et durée
-- [ ] Changer le statut d'une tâche pour un jour
-- [ ] Filtrer par statut et par priorité
-- [ ] Traduire un chevauchement (`409`) en message clair, sans état incohérent à l'écran
-- [ ] Rendre la grille utilisable au clavier et par un lecteur d'écran
-- [ ] Tester les bornes de période, les conflits et la navigation clavier
+- [x] Rédiger `frontend/docs/steps/step-7.md`
+- [x] Afficher `GET /planning` sur une semaine, avec navigation bornée à 31 jours
+- [x] N'afficher que le titre dans la grille ; charger la description au clic
+- [x] Placer, déplacer et retirer une tâche d'un jour, avec heure de début et durée
+- [x] Changer le statut d'une tâche pour un jour
+- [x] Filtrer par statut et par priorité
+- [x] Traduire un chevauchement (`409`) en message clair, sans état incohérent à l'écran
+- [x] Rendre la grille utilisable au clavier et par un lecteur d'écran
+- [x] Tester les bornes de période, les conflits et la navigation clavier
 
 **Terminé lorsque :** une semaine complète se planifie au clavier, et un conflit de créneau est
 signalé sans corrompre l'affichage.

@@ -10,9 +10,20 @@ import {
   AcceptedResponseSchema,
   ForgotPasswordRequestSchema,
   LoginRequestSchema,
+  PlanningEntrySchema,
+  PlanningResponseSchema,
   ProblemSchema,
   RegisterRequestSchema,
   ResetPasswordRequestSchema,
+  TaskCreateSchema,
+  TaskDayCreateSchema,
+  TaskDayReadSchema,
+  TaskDaySlotSchema,
+  TaskDayStatusUpdateSchema,
+  TaskPageSchema,
+  TaskReadSchema,
+  TaskSummarySchema,
+  TaskUpdateSchema,
   TokenResponseSchema,
   VerifyEmailRequestSchema,
 } from "@/api/schemas";
@@ -21,14 +32,34 @@ import {
 interface JsonSchema {
   readonly type?: string | readonly string[];
   readonly const?: unknown;
+  readonly enum?: readonly unknown[];
   readonly properties?: Readonly<Record<string, JsonSchema>>;
   readonly required?: readonly string[];
   readonly items?: JsonSchema;
   readonly anyOf?: readonly JsonSchema[];
   readonly additionalProperties?: boolean | JsonSchema;
+  readonly $ref?: string;
 }
 
 const components = contract.components.schemas as unknown as Readonly<Record<string, JsonSchema>>;
+
+// Préfixe des références internes du contrat (`$ref`).
+const COMPONENT_REF_PREFIX = "#/components/schemas/";
+
+// requires : `schema` est un fragment du contrat.
+// assigns  : rien.
+// ensures  : renvoie le composant désigné si `schema` n'est qu'une référence (`$ref`), `schema`
+//            lui-même sinon. Échoue sur une référence vers un composant absent du contrat.
+function resolve(schema: JsonSchema): JsonSchema {
+  if (schema.$ref === undefined) {
+    return schema;
+  }
+  const target = schema.$ref.startsWith(COMPONENT_REF_PREFIX)
+    ? components[schema.$ref.slice(COMPONENT_REF_PREFIX.length)]
+    : undefined;
+  expect(target, `référence ${schema.$ref} introuvable`).toBeDefined();
+  return target ?? {};
+}
 
 // requires : `schema` est un fragment de JSON Schema.
 // assigns  : rien.
@@ -43,10 +74,19 @@ function typesOf(schema: JsonSchema): string[] {
 // assigns  : rien.
 // ensures  : échoue si les deux schémas diffèrent par leurs champs, leurs champs obligatoires,
 //            leurs types, leurs constantes ou leur refus des champs inconnus, à toute profondeur.
-//            Les bornes (longueurs, intervalles) peuvent être plus strictes côté frontend.
-function expectCompatible(frontend: JsonSchema, api: JsonSchema, path: string): void {
+//            Les bornes (longueurs, intervalles) peuvent être plus strictes côté frontend. Les
+//            références `$ref` du contrat sont suivies.
+function expectCompatible(frontend: JsonSchema, apiFragment: JsonSchema, path: string): void {
+  // Le contrat décrit les objets imbriqués par référence ; zod les écrit en ligne.
+  const api = resolve(apiFragment);
   expect(typesOf(frontend), `${path} : type`).toEqual(typesOf(api));
   expect(frontend.const, `${path} : constante`).toEqual(api.const);
+  if (api.enum !== undefined) {
+    // Une liste fermée de l'API (priorité, statut) doit être reprise à l'identique.
+    expect([...(frontend.enum ?? [])].sort(), `${path} : valeurs admises`).toEqual(
+      [...api.enum].sort(),
+    );
+  }
   if (api.properties !== undefined || frontend.properties !== undefined) {
     const frontendProperties = frontend.properties ?? {};
     const apiProperties = api.properties ?? {};
@@ -92,6 +132,17 @@ describe("contrat OpenAPI", () => {
     ["AcceptedResponse", AcceptedResponseSchema, "output"],
     ["TokenResponse", TokenResponseSchema, "output"],
     ["Problem", ProblemSchema, "output"],
+    ["TaskCreate", TaskCreateSchema, "input"],
+    ["TaskDayCreate", TaskDayCreateSchema, "input"],
+    ["TaskUpdate", TaskUpdateSchema, "input"],
+    ["TaskDayRead", TaskDayReadSchema, "output"],
+    ["TaskRead", TaskReadSchema, "output"],
+    ["TaskSummary", TaskSummarySchema, "output"],
+    ["TaskPage", TaskPageSchema, "output"],
+    ["TaskDaySlot", TaskDaySlotSchema, "input"],
+    ["TaskDayStatusUpdate", TaskDayStatusUpdateSchema, "input"],
+    ["PlanningEntry", PlanningEntrySchema, "output"],
+    ["PlanningResponse", PlanningResponseSchema, "output"],
   ] as const)("%s correspond au contrat", (name, schema, io) => {
     const api = components[name];
 
@@ -116,6 +167,32 @@ describe("contrat OpenAPI", () => {
 
     expect(() => {
       expectCompatible(jsonSchemaOf(truncated, "output"), api, "TokenResponse");
+    }).toThrow();
+  });
+
+  // requires : rien.
+  // assigns  : rien.
+  // ensures  : un écart dans un objet imbriqué, décrit par référence dans le contrat, est détecté.
+  test("le comparateur détecte un écart dans un objet imbriqué", () => {
+    const nested = TaskReadSchema.extend({
+      days: z.array(TaskDayReadSchema.omit({ status: true })),
+    });
+    const api = components["TaskRead"] ?? {};
+
+    expect(() => {
+      expectCompatible(jsonSchemaOf(nested, "output"), api, "TaskRead");
+    }).toThrow();
+  });
+
+  // requires : rien.
+  // assigns  : rien.
+  // ensures  : une liste fermée qui diffère de celle de l'API est détectée.
+  test("le comparateur détecte une valeur admise en trop", () => {
+    const widened = TaskCreateSchema.extend({ priority: z.enum(["low", "medium", "high", "x"]) });
+    const api = components["TaskCreate"] ?? {};
+
+    expect(() => {
+      expectCompatible(jsonSchemaOf(widened, "input"), api, "TaskCreate");
     }).toThrow();
   });
 });

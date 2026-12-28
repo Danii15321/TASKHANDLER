@@ -8,8 +8,11 @@ import NotFound from "@/app/not-found";
 import ForgotPasswordPage from "@/app/forgot-password/page";
 import LoginPage from "@/app/login/page";
 import HomePage from "@/app/page";
+import PlanningPage from "@/app/planning/page";
 import RegisterPage from "@/app/register/page";
 import ResetPasswordPage from "@/app/reset-password/page";
+import TaskPage from "@/app/tasks/[taskId]/page";
+import NewTaskPage from "@/app/tasks/new/page";
 import TasksPage from "@/app/tasks/page";
 import VerifyEmailPage from "@/app/verify-email/page";
 
@@ -90,10 +93,25 @@ describe("pages de compte", () => {
     [ResetPasswordPage, "Nouveau mot de passe"],
     [VerifyEmailPage, "Vérification de l’adresse"],
     [TasksPage, "Mes tâches"],
+    [NewTaskPage, "Nouvelle tâche"],
+    [PlanningPage, "Ma semaine"],
   ])("%#", (Page, title) => {
     const html = renderToStaticMarkup(<Page />);
 
     expect(html).toContain(`<h1>${title}</h1>`);
     expect(html).not.toContain("Vous êtes connecté");
+  });
+
+  // requires : rien.
+  // assigns  : rien.
+  // ensures  : la page de détail, rendue côté serveur, ne contient que son titre et l'attente de
+  //            session : ni l'identifiant, ni aucune donnée de tâche.
+  test("le détail rendu côté serveur ne contient aucune donnée de tâche", async () => {
+    const taskId = "0b6f1c2e-8d4a-4f6b-9a1e-3c5d7e9f1a2b";
+    const html = renderToStaticMarkup(await TaskPage({ params: Promise.resolve({ taskId }) }));
+
+    expect(html).toContain("<h1>Détail de la tâche</h1>");
+    expect(html).toContain("Vérification de votre session");
+    expect(html).not.toContain(taskId);
   });
 });

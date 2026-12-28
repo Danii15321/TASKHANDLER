@@ -46,6 +46,7 @@ export function SiteHeader(): ReactNode {
         <Link href="/">TaskHandler</Link>
         {status === "authenticated" ? (
           <>
+            <Link href="/planning">Ma semaine</Link>
             <Link href="/tasks">Mes tâches</Link>
             <button
               type="button"
