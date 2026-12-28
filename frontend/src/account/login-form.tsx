@@ -10,10 +10,10 @@ import { TextField } from "@/components/text-field";
 import { getBrowserSessionManager } from "@/session/browser-session";
 
 // Page d'arrivée après connexion. Fixe, jamais lue dans l'URL : pas de redirection ouverte.
-export const AFTER_LOGIN_PATH = "/tasks";
+export const AFTER_LOGIN_PATH = "/planning";
 
 // requires : rendu dans le navigateur.
-// assigns  : ouvre une session à l'envoi, puis redirige vers les tâches.
+// assigns  : ouvre une session à l'envoi, puis redirige vers la semaine.
 // ensures  : affiche le formulaire de connexion ; un échec garde l'adresse saisie, jamais le mot
 //            de passe, et n'affiche qu'un message unique.
 export function LoginForm(): ReactNode {

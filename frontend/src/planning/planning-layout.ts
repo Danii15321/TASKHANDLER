@@ -6,6 +6,9 @@
 // autre. Un jour reçoit alors des lignes supplémentaires, pour que rien ne soit caché.
 import { HOURS_PER_DAY, type PlanningEntry } from "@/api/schemas";
 
+// Première heure proposée pour une nouvelle tâche, un autre jour qu'aujourd'hui.
+const MORNING_HOUR = 8;
+
 // Case de la grille : une heure libre, ou une tâche qui s'étend sur `span` heures.
 export type GridCell =
   | { readonly kind: "empty"; readonly hour: number; readonly span: 1 }
@@ -99,6 +102,48 @@ export function buildRows(
       cells: buildCells(lane),
     }));
   });
+}
+
+// requires : `rows` vient de `buildRows` ; `from` et `to` sont deux heures de `day`, affiché.
+// assigns  : rien.
+// ensures  : vrai si toutes les heures de `from` à `to`, comprises et dans un sens ou l'autre,
+//            sont libres sur la ligne principale : une sélection n'enjambe jamais une tâche.
+export function isFreeRange(
+  rows: readonly GridRow[],
+  day: string,
+  from: number,
+  to: number,
+): boolean {
+  const first = Math.min(from, to);
+  const last = Math.max(from, to);
+  return rows
+    .filter((row) => row.day === day && row.lane === 0)
+    .every((row) =>
+      row.cells.every(
+        (cell) => cell.kind === "empty" || cell.hour > last || cell.hour + cell.span <= first,
+      ),
+    );
+}
+
+// requires : `rows` vient de `buildRows` ; `from` est le moment à partir duquel chercher.
+// assigns  : rien.
+// ensures  : renvoie la première heure libre à partir de `from`, puis de 8 h les jours suivants ;
+//            `undefined` si tout est pris. Sert de proposition : l'API reste seule juge.
+export function firstFreeSlot(
+  rows: readonly GridRow[],
+  from: { readonly day: string; readonly hour: number },
+): Cursor | undefined {
+  for (const row of rows) {
+    if (row.lane !== 0 || row.day < from.day) {
+      continue;
+    }
+    const earliest = row.day === from.day ? from.hour : MORNING_HOUR;
+    const free = row.cells.find((cell) => cell.kind === "empty" && cell.hour >= earliest);
+    if (free !== undefined) {
+      return { day: row.day, lane: 0, hour: free.hour };
+    }
+  }
+  return undefined;
 }
 
 // requires : `row` est une ligne de `buildRows`.

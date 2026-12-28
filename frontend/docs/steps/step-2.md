@@ -121,4 +121,4 @@ Après le push, vérifiez dans l'onglet Actions que `frontend` et `frontend-audi
 ## Ce que cette phase ne fait pas
 
 Pas de tests de bout en bout (Playwright, phase 9), pas d'image Docker ni de SBOM du frontend
-(phase 10).
+(phase 11).

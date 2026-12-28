@@ -13,7 +13,8 @@ export const metadata: Metadata = { title: "Ma semaine — TaskHandler" };
 export default function Page(): ReactNode {
   return (
     <main className="planning-page">
-      <h1>Ma semaine</h1>
+      {/* Lu par les lecteurs d'écran ; à l'écran, les dates de la semaine tiennent lieu de titre. */}
+      <h1 className="visually-hidden">Ma semaine</h1>
       <RequireSession>
         <PlanningScreen />
       </RequireSession>

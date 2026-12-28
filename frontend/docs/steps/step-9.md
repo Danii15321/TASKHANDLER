@@ -69,7 +69,7 @@ Un outil ne trouve qu'une partie des défauts. Points revus à la main ou sur ca
 | 1.4.10 Redistribution | Aucun défilement horizontal de page à 320 px ; la grille défile dans son cadre |
 | 1.4.12 Espacement du texte | Accepté : un titre long est coupé dans sa case, comme sans espacement ; il est entier dans le nom accessible et le panneau |
 | 2.1.1, 2.4.3, 2.4.7 | Tout se fait au clavier ; ordre et visibilité du focus testés |
-| 2.5.7 Glissement | Aucun geste de glissement |
+| 2.5.7 Glissement | Depuis la phase 10, glisser choisit une durée ; un clic puis le champ « Durée » font de même |
 | 3.3.4, 3.3.7, 3.3.8 | Suppressions confirmées ; collage et gestionnaires de mots de passe acceptés |
 | 4.1.3 Messages d'état | `role="status"` et `role="alert"` |
 

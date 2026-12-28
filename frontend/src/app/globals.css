@@ -1,72 +1,97 @@
 /*
- * Styles de base : lisibilité, contraste et focus visible (WCAG 2.2 AA). Aucune police ni
- * ressource externe : la CSP n'autorise que le site lui-même.
+ * Thème « Lumière du jour » : la barre des heures suit le ciel, de la nuit à l'aube puis au
+ * crépuscule, et les tâches sont des blocs pleins, colorés selon leur priorité.
+ *
+ * Contraintes : WCAG 2.2 AA (contraste, focus visible, contraste forcé), aucune police ni ressource
+ * externe, que la CSP refuserait, et aucun attribut `style` dans les composants.
  */
 :root {
   color-scheme: light;
-  --text: #1a1a1a;
-  --muted: #4a4a4a;
-  --background: #ffffff;
-  --accent: #0b57d0;
+  --ink: #14233a;
+  --muted: #47586f;
+  --page: #eef3f8;
+  --sheet: #ffffff;
+  --rule: #d3dde8;
+  --field-border: #66788f;
+  --accent: #1f4fd8;
+  --hover: #dbe7ff;
+  --today: #fff6da;
+  --now: #b3261e;
   --error: #b3261e;
   --success: #146c2e;
-  --border: #757575;
-  font-family: system-ui, sans-serif;
+  --high: #c93822;
+  --medium: #1f4fd8;
+  --low: #bfe3d3;
+  --on-low: #0d3b2a;
+  --radius: 0.5rem;
+  --sky: linear-gradient(
+    90deg,
+    #1d2b57,
+    #43387a 18%,
+    #f0a987 26%,
+    #fbd99a 36%,
+    #cfe6fb 48%,
+    #bfe0ff 66%,
+    #f6bd8a 80%,
+    #75518a 90%,
+    #2a3566
+  );
+  font-family: "Segoe UI Variable Text", "Avenir Next", "Segoe UI", system-ui, sans-serif;
   line-height: 1.5;
-  color: var(--text);
-  background: var(--background);
+  color: var(--ink);
+  background: var(--page);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
 }
 
 body {
-  margin: 0 auto;
-  max-width: 40rem;
-  padding: 1rem;
+  margin: 0;
 }
 
-.site-header nav {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 1rem;
-  align-items: center;
-  margin-bottom: 2rem;
+main {
+  max-width: 42rem;
+  margin: 1.5rem auto 3rem;
+  padding: 0 1rem;
+}
+
+h1,
+h2,
+h3 {
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+}
+
+h1 {
+  font-size: 1.75rem;
+}
+
+h2 {
+  font-size: 1.35rem;
+}
+
+h3 {
+  font-size: 1rem;
 }
 
 a {
   color: var(--accent);
 }
 
-form {
-  display: grid;
-  gap: 1rem;
-}
-
-.field {
-  display: grid;
-  gap: 0.25rem;
-}
-
-label {
-  font-weight: 600;
-}
-
-input[aria-invalid="true"] {
-  border-color: var(--error);
-}
-
-button {
-  font: inherit;
-  padding: 0.5rem 1rem;
-  border: 1px solid var(--accent);
-  border-radius: 0.25rem;
-  background: var(--accent);
-  color: #ffffff;
-  cursor: pointer;
-  justify-self: start;
-}
-
-button:disabled {
-  opacity: 0.6;
-  cursor: progress;
+/* Lu par les lecteurs d'écran, sans occuper de place à l'écran. */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
 }
 
 /* Focus toujours visible, au clavier comme à la souris (WCAG 2.4.7). */
@@ -75,33 +100,188 @@ button:disabled {
   outline-offset: 2px;
 }
 
-.hint {
+/* --- En-tête --------------------------------------------------------------------------------- */
+
+.site-header {
+  background: var(--sheet);
+  border-bottom: 1px solid var(--rule);
+}
+
+.site-header nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.25rem;
+  align-items: center;
+  padding: 0.5rem 1.25rem;
+}
+
+.site-header a {
+  padding: 0.25rem 0;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.site-header a:hover {
+  text-decoration: underline;
+}
+
+.site-header .brand {
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+
+.site-header nav > .menu {
+  margin-left: auto;
+}
+
+.site-header .message {
+  padding: 0.5rem 1.25rem;
+}
+
+/* --- Menus déroulants ------------------------------------------------------------------------ */
+
+.menu {
+  position: relative;
+}
+
+.menu-button::after {
+  content: "";
+  display: inline-block;
+  width: 0.4rem;
+  height: 0.4rem;
+  margin-left: 0.5rem;
+  border: solid currentcolor;
+  border-width: 0 2px 2px 0;
+  transform: translateY(-25%) rotate(45deg);
+}
+
+.menu-content {
+  position: absolute;
+  z-index: 10;
+  top: calc(100% + 0.25rem);
+  left: 0;
+  display: grid;
+  gap: 0.75rem;
+  width: max-content;
+  max-width: calc(100vw - 2rem);
+  padding: 0.75rem;
+  background: var(--sheet);
+  border: 1px solid var(--field-border);
+  border-radius: var(--radius);
+  box-shadow: 0 0.5rem 1.5rem rgb(20 35 58 / 18%);
+}
+
+.site-header .menu-content {
+  right: 0;
+  left: auto;
+}
+
+.menu-content fieldset {
+  border: 0;
+  padding: 0;
+}
+
+/* --- Boutons, champs et messages ------------------------------------------------------------- */
+
+button,
+.button {
+  font: inherit;
+  font-weight: 600;
+  padding: 0.45rem 1rem;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius);
+  background: var(--accent);
+  color: #ffffff;
+  cursor: pointer;
+  justify-self: start;
+  text-decoration: none;
+}
+
+/* `:where` ne pèse rien : la couleur de priorité d'une tâche garde le dessus au survol. */
+:where(button):hover,
+.button:hover {
+  background: #173fb0;
+}
+
+button.secondary,
+.button.secondary {
+  font-weight: 400;
+  background: var(--sheet);
+  border-color: var(--field-border);
+  color: var(--ink);
+}
+
+button.secondary:hover,
+.button.secondary:hover {
+  background: var(--hover);
+}
+
+button.danger {
+  background: var(--error);
+  border-color: var(--error);
+}
+
+button.danger:hover {
+  background: #8c1d17;
+}
+
+button[aria-pressed="true"],
+button[aria-pressed="true"]:hover {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: #ffffff;
+}
+
+button:disabled,
+button[aria-disabled="true"] {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+form {
+  display: grid;
+  gap: 1rem;
+}
+
+form > p {
   margin: 0;
-  color: var(--muted);
-  font-size: 0.9rem;
 }
 
-.field-error,
-.message.error {
-  margin: 0;
-  color: var(--error);
+.field {
+  display: grid;
+  gap: 0.25rem;
+  min-width: 0;
 }
 
-.message.success {
-  color: var(--success);
+label {
+  font-weight: 600;
 }
 
-/* --- Tâches ---------------------------------------------------------------------------------- */
+label.checkbox {
+  font-weight: 400;
+}
 
 input,
 select,
 textarea {
   font: inherit;
+  color: inherit;
+  min-width: 0;
+  max-width: 100%;
   padding: 0.5rem;
-  border: 1px solid var(--border);
-  border-radius: 0.25rem;
+  background: var(--sheet);
+  border: 1px solid var(--field-border);
+  border-radius: var(--radius);
 }
 
+input[type="checkbox"] {
+  width: 1.1rem;
+  height: 1.1rem;
+  vertical-align: middle;
+  accent-color: var(--accent);
+}
+
+input[aria-invalid="true"],
 select[aria-invalid="true"],
 textarea[aria-invalid="true"] {
   border-color: var(--error);
@@ -114,15 +294,159 @@ textarea {
 fieldset {
   display: grid;
   gap: 0.75rem;
-  border: 1px solid var(--border);
-  border-radius: 0.25rem;
-  padding: 0.75rem;
+  min-width: 0;
   margin: 0;
+  padding: 0.75rem;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
 }
 
 legend {
   font-weight: 600;
   padding: 0 0.25rem;
+}
+
+.hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.field-error,
+.message.error {
+  margin: 0;
+  color: var(--error);
+}
+
+.message.success {
+  color: var(--success);
+  font-weight: 600;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: center;
+}
+
+/* --- Feuilles blanches : formulaires, détail d'une tâche, sections du compte ------------------ */
+
+main > form,
+.task-detail,
+.account > section {
+  padding: 1.25rem;
+  background: var(--sheet);
+  border: 1px solid var(--rule);
+  border-radius: calc(var(--radius) + 0.25rem);
+}
+
+.account {
+  display: grid;
+  gap: 1rem;
+}
+
+.account > section > :first-child,
+.task-detail > :first-child {
+  margin-top: 0;
+}
+
+.account-email {
+  overflow-wrap: anywhere;
+}
+
+/* --- Accueil --------------------------------------------------------------------------------- */
+
+.home {
+  max-width: 52rem;
+  margin-top: clamp(2rem, 10vh, 6rem);
+}
+
+.home h1 {
+  margin: 0;
+  font-size: clamp(2.25rem, 8vw, 3.75rem);
+}
+
+.lead {
+  max-width: 34rem;
+  font-size: 1.2rem;
+  color: var(--muted);
+}
+
+.home-week {
+  margin-top: 2.5rem;
+  overflow: hidden;
+  background: var(--sheet);
+  border: 1px solid var(--rule);
+  border-radius: calc(var(--radius) + 0.25rem);
+}
+
+.home-sky {
+  height: 1.75rem;
+  background: var(--sky);
+}
+
+.home-row {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  height: 4rem;
+  padding: 0.3rem 0;
+  border-top: 1px solid var(--rule);
+}
+
+.home-row span {
+  grid-row: 1;
+  margin: 0 0.15rem;
+  border-radius: var(--radius);
+}
+
+.home-row .from-1 {
+  grid-column: 1;
+}
+
+.home-row .from-2 {
+  grid-column: 2;
+}
+
+.home-row .from-3 {
+  grid-column: 3;
+}
+
+.home-row .from-4 {
+  grid-column: 4;
+}
+
+.home-row .from-5 {
+  grid-column: 5;
+}
+
+.home-row .from-6 {
+  grid-column: 6;
+}
+
+.home-row .wide {
+  grid-column-end: span 3;
+}
+
+.home-row .from-2.wide {
+  grid-column-end: span 2;
+}
+
+/* --- Tâches ---------------------------------------------------------------------------------- */
+
+.priority-high {
+  background: var(--high);
+  color: #ffffff;
+}
+
+.priority-medium {
+  background: var(--medium);
+  color: #ffffff;
+}
+
+.priority-low {
+  background: var(--low);
+  color: var(--on-low);
 }
 
 .day-row {
@@ -134,37 +458,35 @@ legend {
   grid-column: 1 / -1;
 }
 
-button.secondary {
-  background: var(--background);
-  color: var(--accent);
-}
-
-button.danger {
-  background: var(--error);
-  border-color: var(--error);
-}
-
-.actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.75rem;
-  align-items: center;
-}
-
 .task-list {
   list-style: none;
   padding: 0;
   display: grid;
-  gap: 0.75rem;
+  gap: 0.5rem;
 }
 
 .task-list li {
   display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0 0.75rem;
+  align-items: center;
+  padding: 0.75rem 1rem;
+  background: var(--sheet);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+}
+
+.task-list .swatch {
+  grid-row: span 2;
+}
+
+.task-list .task-title {
+  font-weight: 600;
 }
 
 .task-meta {
   color: var(--muted);
-  font-size: 0.9rem;
+  font-size: 0.875rem;
 }
 
 /* Un titre ou une description sans espace (une longue URL collée) ne déborde pas de la page. */
@@ -185,7 +507,7 @@ button.danger {
 }
 
 .task-facts dt {
-  font-weight: 600;
+  color: var(--muted);
 }
 
 .task-facts dd {
@@ -201,12 +523,12 @@ button.danger {
 .task-days td {
   text-align: left;
   padding: 0.375rem 0.5rem;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--rule);
 }
 
 .confirmation {
   border: 2px solid var(--error);
-  border-radius: 0.25rem;
+  border-radius: var(--radius);
   padding: 0.75rem;
 }
 
@@ -218,104 +540,368 @@ button.danger {
   margin-top: 1.5rem;
 }
 
-/* --- Grille de la semaine -------------------------------------------------------------------- */
+/* --- Semaine : barre de commandes ------------------------------------------------------------ */
 
-/* La grille a besoin de toute la largeur ; les autres pages gardent leur colonne de lecture. */
-body:has(.planning-page) {
-  max-width: 100rem;
-}
-
-.planning-screen {
-  display: grid;
-  gap: 1rem;
-}
-
-/* Un élément de grille CSS s'élargit sinon à son contenu : la page défilerait, pas le tableau. */
-.planning-screen > * {
-  min-width: 0;
+.planning-page {
+  max-width: none;
   margin: 0;
+  padding: 0.75rem 1.25rem 1rem;
 }
 
-.planning-goto {
+.planning-bar,
+.planning-nav,
+.planning-filters,
+.chips {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem;
   align-items: center;
 }
 
+.planning-bar {
+  gap: 0.5rem 1rem;
+}
+
+.planning-bar h2 {
+  margin: 0;
+  font-size: 1.2rem;
+}
+
+.planning-bar button,
+.chip {
+  padding: 0.4rem 0.75rem;
+  font-size: 0.9rem;
+}
+
+.chip {
+  padding-inline: 0.5rem;
+}
+
+@media (min-width: 90rem) {
+  .planning-bar h2 {
+    font-size: 1.35rem;
+  }
+}
+
+.planning-nav {
+  gap: 0.25rem;
+}
+
 .planning-filters {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 1rem;
+  gap: 0.25rem 0.75rem;
+  margin-left: auto;
 }
 
-.planning-filters fieldset {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.25rem 1rem;
+.chips {
+  gap: 0.25rem;
+  padding: 0;
+  border: 0;
 }
 
-.planning-filters label {
+.chip {
+  position: relative;
+  display: flex;
+  gap: 0.4rem;
+  align-items: center;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
   font-weight: 400;
+  cursor: pointer;
 }
 
-/* La case qui reçoit le focus défile à droite de la colonne des jours, jamais dessous
-   (WCAG 2.4.11). */
+.chip:hover {
+  background: var(--hover);
+}
+
+.chip:has(:checked) {
+  background: var(--sheet);
+  border-color: var(--ink);
+  font-weight: 600;
+}
+
+/* La case à cocher est masquée : son focus et son état se voient sur l'étiquette. */
+.chip:has(:focus-visible) {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.chip:has(:checked)::after {
+  content: "✓";
+}
+
+.swatch {
+  display: inline-grid;
+  place-items: center;
+  width: 1.1rem;
+  height: 1.1rem;
+  border: 1px solid transparent;
+  border-radius: 0.25rem;
+  font-size: 0.8rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.planning-info {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.5rem;
+  justify-content: space-between;
+  align-items: center;
+  margin: 0.5rem 0;
+  min-height: 1.5rem;
+}
+
+.planning-info .message {
+  margin: 0;
+}
+
+/* --- Semaine : le tableau -------------------------------------------------------------------- */
+
+.planning-work {
+  display: grid;
+  gap: 1rem;
+  align-items: start;
+}
+
+/* Un élément de grille CSS s'élargit sinon à son contenu : la page défilerait, pas le tableau. */
+.planning-work > * {
+  min-width: 0;
+}
+
 .planning-scroll {
   overflow-x: auto;
-  scroll-padding-left: 7.5rem;
+  background: var(--sheet);
+  border: 1px solid var(--rule);
+  border-radius: calc(var(--radius) + 0.25rem);
 }
 
+/* Les sept jours se partagent la hauteur de la fenêtre, sans descendre sous une taille lisible. */
 .planning {
-  border-collapse: collapse;
+  --row: clamp(4rem, calc((100dvh - 13rem) / 7), 8rem);
+  --day-column: 7.75rem;
+  border-collapse: separate;
+  border-spacing: 0;
   table-layout: fixed;
   width: 100%;
-  min-width: 84rem;
+  min-width: 66rem;
+}
+
+/* Une tâche de nuit : toutes les heures reprennent la même largeur, pour que son titre se lise. */
+.planning.night-open {
+  min-width: 76rem;
+}
+
+.planning .day-column {
+  width: var(--day-column);
+}
+
+/* 24 pixels : la plus petite cible admise (WCAG 2.5.8). */
+.planning:not(.night-open) .night-column {
+  width: 1.5rem;
 }
 
 .planning th,
 .planning td {
-  border: 1px solid #c4c4c4;
   padding: 0;
+  border-left: 1px solid var(--rule);
 }
 
-.planning th {
-  font-size: 0.8rem;
-  padding: 0.25rem;
-  background: #f2f2f2;
+.planning tbody th,
+.planning tbody td {
+  border-top: 1px solid var(--rule);
 }
 
-.planning .planning-corner,
-.planning th[scope="row"] {
-  position: sticky;
-  left: 0;
-  width: 7rem;
-  text-align: left;
-}
-
-.planning th[aria-current="date"] {
-  background: var(--accent);
+/* Chaque heure porte sa part du ciel : le dégradé reste juste quelle que soit la largeur des
+   colonnes. Chaque teinte respecte 4,5:1 avec son texte, blanc la nuit et sombre le jour. */
+.planning thead th {
+  --from: #1d2b57;
+  --to: #1d2b57;
+  height: 2.25rem;
+  padding-left: 0.3rem;
+  border-left-color: transparent;
+  background: linear-gradient(90deg, var(--from), var(--to));
   color: #ffffff;
-  /* Visible aussi en contraste forcé, où le système retire les couleurs de fond. */
+  font-size: 0.8rem;
+  font-weight: 400;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.planning:not(.night-open) thead th:nth-child(n + 2):nth-child(-n + 8) {
+  padding-left: 0.05rem;
+  font-size: 0.7rem;
+  text-align: center;
+}
+
+.planning thead th:nth-child(n + 9):nth-child(-n + 22) {
+  color: var(--ink);
+}
+
+.planning thead th:nth-child(4) {
+  --to: #25306a;
+}
+
+.planning thead th:nth-child(5) {
+  --from: #25306a;
+  --to: #333575;
+}
+
+.planning thead th:nth-child(6) {
+  --from: #333575;
+  --to: #4c3c80;
+}
+
+.planning thead th:nth-child(7) {
+  --from: #4c3c80;
+  --to: #66498a;
+}
+
+.planning thead th:nth-child(8) {
+  --from: #66498a;
+  --to: #855487;
+}
+
+.planning thead th:nth-child(9) {
+  --from: #eda08b;
+  --to: #f6b98a;
+}
+
+.planning thead th:nth-child(10) {
+  --from: #f6b98a;
+  --to: #fbd99a;
+}
+
+.planning thead th:nth-child(11) {
+  --from: #fbd99a;
+  --to: #f0e4c4;
+}
+
+.planning thead th:nth-child(12) {
+  --from: #f0e4c4;
+  --to: #d9e8f4;
+}
+
+.planning thead th:nth-child(n + 13):nth-child(-n + 18) {
+  --from: #d9e8f4;
+  --to: #d9e8f4;
+}
+
+.planning thead th:nth-child(19) {
+  --from: #d9e8f4;
+  --to: #ece3da;
+}
+
+.planning thead th:nth-child(20) {
+  --from: #ece3da;
+  --to: #f8cfa0;
+}
+
+.planning thead th:nth-child(21) {
+  --from: #f8cfa0;
+  --to: #f5b184;
+}
+
+.planning thead th:nth-child(22) {
+  --from: #f5b184;
+  --to: #ea9a8a;
+}
+
+.planning thead th:nth-child(23) {
+  --from: #85528a;
+  --to: #59427f;
+}
+
+.planning thead th:nth-child(24) {
+  --from: #59427f;
+  --to: #34386f;
+}
+
+.planning thead th:nth-child(25) {
+  --from: #34386f;
+  --to: #1d2b57;
+}
+
+.planning thead th[aria-current="time"] {
+  font-weight: 700;
   text-decoration: underline;
 }
 
+/* La colonne des jours reste en place quand le tableau défile. */
+.planning .planning-corner,
+.planning th[scope="row"] {
+  position: sticky;
+  z-index: 3;
+  left: 0;
+  border-left: 0;
+  background: var(--sheet);
+  text-align: left;
+}
+
+.planning thead .planning-corner {
+  padding-left: 0.75rem;
+  color: var(--muted);
+}
+
+.planning th[scope="row"] {
+  padding: 0.25rem 0.5rem 0.25rem 0.75rem;
+  font-weight: 400;
+  line-height: 1.15;
+}
+
+.day-name {
+  display: block;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.day-name::first-letter {
+  text-transform: uppercase;
+}
+
+.day-number {
+  font-size: 1.6rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.day-month {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.planning .today th,
+.planning .today td {
+  background: var(--today);
+}
+
+.planning .today .day-name,
+.planning .today .day-month {
+  color: var(--ink);
+  font-weight: 700;
+}
+
 .planning td {
-  height: 3.25rem;
+  position: relative;
+  height: var(--row);
+}
+
+.planning td.night {
+  background: #f1f4f9;
+}
+
+.planning .today td.night {
+  background: #f3ecd6;
 }
 
 .planning td button {
+  position: relative;
+  z-index: 1;
   display: block;
-  box-sizing: border-box;
   width: 100%;
-  height: 3.25rem;
-  padding: 0.125rem 0.25rem;
-  border-radius: 0;
+  height: var(--row);
   overflow: hidden;
+  font-weight: 400;
   text-align: left;
-  font-size: 0.8rem;
-  line-height: 1.2;
-  color: var(--text);
+  user-select: none;
 }
 
 /* Contour à l'intérieur : la zone défilante le couperait à l'extérieur. */
@@ -323,86 +909,252 @@ body:has(.planning-page) {
   outline-offset: -3px;
 }
 
-.slot-free {
+.planning td .slot-free {
+  padding: 0;
   border: 0;
+  border-radius: 0;
   background: transparent;
 }
 
-.slot-free:hover {
-  background: #e8f0fe;
+.planning td .slot-free:hover {
+  background: rgb(31 79 216 / 14%);
 }
 
-.slot-task {
-  border: 1px solid var(--accent);
-  background: #ffffff;
+/* La sélection se voit aussi en contraste forcé, où seules les bordures subsistent. */
+.planning td .slot-free.selected {
+  background: rgb(31 79 216 / 20%);
+  border: solid var(--accent);
+  border-width: 3px 0;
 }
 
-.slot-task.in_progress {
-  background: #d3e3fd;
+/* Le bloc laisse voir la grille autour de lui : on compte ses heures d'un coup d'œil. */
+.planning td .slot-task {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 0.125rem;
+  width: calc(100% - 6px);
+  height: calc(var(--row) - 10px);
+  margin: 5px 3px;
+  padding: 0.25rem 0.5rem;
+  border: 1px solid transparent;
+  line-height: 1.15;
 }
 
-.slot-task.done {
-  border-color: var(--success);
-  background: #dcf2e1;
+.planning td .slot-task:focus-visible {
+  outline-color: var(--ink);
+  outline-offset: 1px;
 }
 
-.slot-task.cancelled {
-  border: 1px dashed var(--border);
-  background: #f2f2f2;
+.planning td .slot-task:hover {
+  box-shadow: 0 0.2rem 0.6rem rgb(20 35 58 / 35%);
 }
 
+/* Un titre trop long se coupe entre deux lignes, jamais au milieu : il reste entier au survol, au
+   clic et pour un lecteur d'écran. */
+.slot-title {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-size: 0.9rem;
+  font-weight: 600;
+  overflow-wrap: break-word;
+  hyphens: auto;
+}
+
+.slot-marks {
+  flex: none;
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+
+.planning td .slot-task.short {
+  padding: 0.3rem;
+}
+
+.slot-task.short .slot-title {
+  font-size: 0.75rem;
+  -webkit-line-clamp: 3;
+}
+
+.slot-task.short:has(.slot-marks:not(:empty)) .slot-title {
+  -webkit-line-clamp: 2;
+}
+
+@media (min-height: 50rem) {
+  .slot-title,
+  .slot-task.short:has(.slot-marks:not(:empty)) .slot-title {
+    -webkit-line-clamp: 3;
+  }
+
+  .slot-task.short .slot-title {
+    -webkit-line-clamp: 4;
+  }
+}
+
+.slot-task.short .slot-marks {
+  line-height: 1;
+}
+
+.slot-marks:empty {
+  display: none;
+}
+
+/* Terminée ou annulée : le bloc se vide de sa couleur, le reste à faire ressort. */
+.planning td .slot-task.done,
+.planning td .slot-task.cancelled {
+  background: var(--sheet);
+  border-color: var(--field-border);
+  color: var(--muted);
+}
+
+.planning td .slot-task.cancelled {
+  border-style: dashed;
+}
+
+.slot-task.done .slot-title,
 .slot-task.cancelled .slot-title {
   text-decoration: line-through;
 }
 
-.slot-task.priority-high {
-  border-left: 5px solid var(--error);
+.planning td .slot-task.opened {
+  outline: 3px solid var(--ink);
+  outline-offset: 1px;
 }
 
-.slot-marks {
-  font-weight: 700;
+.now-line {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
 }
 
-.slot-title {
-  margin-left: 0.25rem;
-  overflow-wrap: anywhere;
+.now-line line {
+  stroke: var(--now);
+  stroke-width: 2px;
+  vector-effect: non-scaling-stroke;
 }
+
+.now-line .now-dot {
+  stroke-width: 10px;
+  stroke-linecap: round;
+}
+
+/* --- Semaine : le volet ---------------------------------------------------------------------- */
 
 .planning-panel {
   display: grid;
   gap: 0.75rem;
-  max-width: 40rem;
-  border: 2px solid var(--accent);
-  border-radius: 0.25rem;
-  padding: 1rem;
+  align-content: start;
+  padding: 1.25rem;
+  background: var(--sheet);
+  border: 1px solid var(--rule);
+  border-radius: calc(var(--radius) + 0.25rem);
 }
 
 .planning-panel > * {
   margin: 0;
 }
 
-.slot-row {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+.planning-panel h3 {
+  margin-top: 0.5rem;
+}
+
+.planning-panel form {
   gap: 0.75rem;
 }
 
-button[aria-disabled="true"] {
-  opacity: 0.6;
-  cursor: progress;
+.planning-panel textarea {
+  height: 4.75rem;
 }
 
-/* --- Compte ---------------------------------------------------------------------------------- */
-
-.account {
+.choice {
   display: grid;
-  gap: 1.5rem;
+  grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
+  gap: 0.25rem;
 }
 
-.account-email {
-  overflow-wrap: anywhere;
+.choice button {
+  justify-self: stretch;
+  padding: 0.45rem 0.25rem;
+  font-size: 0.9rem;
 }
 
-label.checkbox {
-  font-weight: 400;
+.slot-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr));
+  gap: 0.75rem;
+}
+
+.slot-row > :first-child {
+  grid-column: 1 / -1;
+}
+
+/* Grand écran : le volet s'ouvre à droite, la semaine reste visible. Ailleurs, il suit le tableau
+   au lieu de le recouvrir : l'élément qui a le focus n'est jamais caché (WCAG 2.4.11). */
+@media (min-width: 64rem) {
+  .planning-work.with-panel {
+    grid-template-columns: minmax(0, 1fr) 21rem;
+  }
+
+  .planning-panel {
+    position: sticky;
+    top: 1rem;
+    max-height: calc(100dvh - 2rem);
+    overflow-y: auto;
+  }
+}
+
+@media (max-width: 40rem) {
+  .planning-page {
+    padding: 0.75rem;
+  }
+
+  .planning-filters {
+    margin-left: 0;
+  }
+
+  /* Le contenu d'un menu part du bord gauche de la barre, sous son bouton : il ne peut pas
+     dépasser de l'écran (WCAG 1.4.10). */
+  .planning-bar {
+    position: relative;
+  }
+
+  .planning-bar .menu {
+    position: static;
+  }
+
+  .planning-bar .menu-content {
+    top: auto;
+    max-width: 100%;
+    margin-top: 0.25rem;
+  }
+
+  .planning {
+    --day-column: 6.25rem;
+  }
+
+  .planning th[scope="row"] {
+    padding-left: 0.5rem;
+  }
+}
+
+/* Contraste forcé : le système retire les couleurs de fond, les bordures prennent le relais. */
+@media (forced-colors: active) {
+  .planning td .slot-task,
+  .swatch,
+  button[aria-pressed="true"] {
+    border-color: CanvasText;
+  }
+
+  .planning td .slot-task.priority-high {
+    border-width: 3px;
+  }
+
+  button[aria-pressed="true"] {
+    border-width: 3px;
+  }
 }

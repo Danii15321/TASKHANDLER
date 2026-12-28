@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition, type ReactNode } from "react";
 
+import { Menu } from "@/components/menu";
 import { LOGIN_PATH } from "@/session/require-session";
 import { getBrowserSessionManager } from "@/session/browser-session";
 import { useSession } from "@/session/use-session";
@@ -17,7 +18,9 @@ export const LOGOUT_INCOMPLETE =
 // requires : rendu dans le navigateur, dans la mise en page racine.
 // assigns  : ferme la session sur demande, puis renvoie vers la connexion.
 // ensures  : affiche la navigation adaptée à la session : connexion et inscription sans session,
-//            tâches et déconnexions avec ; rien tant que la session n'est pas connue.
+//            semaine, tâches et menu du compte avec ; rien tant que la session n'est pas connue.
+//            Le message d'échec vit ici, et non dans le menu : il doit survivre à la fermeture de
+//            la session, qui fait disparaître le menu.
 export function SiteHeader(): ReactNode {
   const { status } = useSession();
   const router = useRouter();
@@ -43,30 +46,43 @@ export function SiteHeader(): ReactNode {
   return (
     <header className="site-header">
       <nav aria-label="Navigation principale">
-        <Link href="/">TaskHandler</Link>
+        {/* Avec une session, le nom du site ramène à la semaine : c'est l'écran principal. */}
+        <Link href={status === "authenticated" ? "/planning" : "/"} className="brand">
+          TaskHandler
+        </Link>
         {status === "authenticated" ? (
           <>
             <Link href="/planning">Ma semaine</Link>
             <Link href="/tasks">Mes tâches</Link>
-            <Link href="/account">Mon compte</Link>
-            <button
-              type="button"
-              disabled={pending}
-              onClick={() => {
-                closeSession(false);
-              }}
-            >
-              Se déconnecter
-            </button>
-            <button
-              type="button"
-              disabled={pending}
-              onClick={() => {
-                closeSession(true);
-              }}
-            >
-              Déconnecter tous mes appareils
-            </button>
+            <Menu label="Compte">
+              {(close) => (
+                <>
+                  <Link href="/account" onClick={close}>
+                    Mon compte
+                  </Link>
+                  <button
+                    type="button"
+                    className="secondary"
+                    disabled={pending}
+                    onClick={() => {
+                      closeSession(false);
+                    }}
+                  >
+                    Se déconnecter
+                  </button>
+                  <button
+                    type="button"
+                    className="secondary"
+                    disabled={pending}
+                    onClick={() => {
+                      closeSession(true);
+                    }}
+                  >
+                    Déconnecter tous mes appareils
+                  </button>
+                </>
+              )}
+            </Menu>
           </>
         ) : null}
         {status === "anonymous" ? (

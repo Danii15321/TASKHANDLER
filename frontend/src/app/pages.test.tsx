@@ -100,7 +100,8 @@ describe("pages de compte", () => {
   ])("%#", (Page, title) => {
     const html = renderToStaticMarkup(<Page />);
 
-    expect(html).toContain(`<h1>${title}</h1>`);
+    // Le titre de la semaine est réservé aux lecteurs d'écran : sa balise porte une classe.
+    expect(html).toMatch(new RegExp(`<h1[^>]*>${title}</h1>`));
     expect(html).not.toContain("Vous êtes connecté");
   });
 

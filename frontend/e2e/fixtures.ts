@@ -49,13 +49,21 @@ export { expect };
 
 // requires : le compte `name` existe ; `secret` est son mot de passe.
 // assigns  : ouvre une session dans `page` avec le formulaire de connexion.
-// ensures  : la liste des tâches est affichée.
+// ensures  : la semaine, écran d'arrivée, est affichée.
 export async function logIn(page: Page, name: AccountName, secret = password()): Promise<void> {
   await page.goto("/login");
   await page.getByLabel("Adresse e-mail").fill(emailOf(name));
   await page.getByLabel("Mot de passe").fill(secret);
   await page.getByRole("button", { name: "Se connecter" }).click();
-  await expect(page).toHaveURL("/tasks");
+  await expect(page).toHaveURL("/planning");
+  await expect(page.getByRole("grid")).toBeVisible();
+}
+
+// requires : `page` a une session.
+// assigns  : ouvre le menu du compte.
+// ensures  : ses commandes (compte, déconnexions) sont affichées.
+export async function openAccountMenu(page: Page): Promise<void> {
+  await page.getByRole("button", { name: "Compte", exact: true }).click();
   await expect(page.getByRole("link", { name: "Mon compte" })).toBeVisible();
 }
 

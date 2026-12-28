@@ -48,7 +48,8 @@ le jeton de renouvellement hors de portée de JavaScript.
 | 7 | Grille hebdomadaire | Terminée |
 | 8 | Compte et RGPD | Terminée |
 | 9 | Accessibilité, tests de bout en bout et audit | En relecture |
-| 10 | Conteneurisation et déploiement | À faire |
+| 10 | Refonte de l'interface | En relecture |
+| 11 | Conteneurisation et déploiement | À faire |
 
 ---
 
@@ -244,11 +245,28 @@ dans l'onglet ni dans les autres onglets ouverts.
 
 ---
 
-## Phase 10 — Conteneurisation et déploiement
+## Phase 10 — Refonte de l'interface
+
+**Objectif :** faire de la semaine l'écran principal, visuel et lisible d'un coup d'œil.
+
+- [x] Rédiger `frontend/docs/steps/step-10.md`
+- [x] Appliquer le thème « Lumière du jour » à toutes les pages, sans dépendance ni police externe
+- [x] Faire tenir sept jours et 24 heures à l'écran, et signaler l'heure courante
+- [x] Créer une tâche depuis la grille, d'un clic, en glissant ou au clavier
+- [x] Ouvrir la tâche dans un volet, sans cacher la semaine
+- [x] Arriver sur la semaine après connexion, et regrouper les commandes du compte
+- [x] Tester la sélection, l'accessibilité et l'affichage de 320 à 1280 pixels
+
+**Terminé lorsque :** une tâche de plusieurs heures se crée en un geste dans la semaine, et chaque
+écran reste conforme WCAG 2.2 AA.
+
+---
+
+## Phase 11 — Conteneurisation et déploiement
 
 **Objectif :** servir le frontend dans la pile de production, de façon reproductible et minimale.
 
-- [ ] Rédiger `frontend/docs/steps/step-10.md`
+- [ ] Rédiger `frontend/docs/steps/step-11.md`
 - [ ] Construire en sortie `standalone`, dans un `Dockerfile` multi-étapes, non root, image épinglée
       par empreinte
 - [ ] Ajouter le frontend à `deploy/compose.prod.yaml`, derrière nginx et TLS

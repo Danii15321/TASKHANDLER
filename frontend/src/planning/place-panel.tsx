@@ -3,13 +3,15 @@
 import Link from "next/link";
 import { useEffect, useId, useState, type ReactNode } from "react";
 
-import type { TaskSummary } from "@/api/schemas";
-import { placeTask } from "@/planning/planning-actions";
+import type { Priority, TaskSummary } from "@/api/schemas";
+import { createTaskInSlot, placeTask } from "@/planning/planning-actions";
+import type { FreeSlot } from "@/planning/planning-grid";
 import { PlanningPanel } from "@/planning/planning-panel";
 import { SlotForm } from "@/planning/slot-form";
 import { useDayAction, type DayActionDone } from "@/planning/use-day-action";
 import { getBrowserSessionManager } from "@/session/browser-session";
-import { loadTaskPage, taskErrorMessage } from "@/tasks/task-actions";
+import { loadTaskPage, taskErrorMessage, type DayDraft } from "@/tasks/task-actions";
+import { DescriptionField, PriorityField, TitleField } from "@/tasks/task-fields";
 import { formatDay, formatHour } from "@/tasks/task-format";
 import { appendPage } from "@/tasks/task-list";
 
@@ -21,22 +23,119 @@ interface Choices {
   readonly error: string | undefined;
 }
 
-// requires : `day` et `hour` désignent l'heure libre activée dans la grille.
-// assigns  : charge les tâches ; place la tâche choisie à l'envoi.
-// ensures  : affiche le choix d'une tâche et de son créneau ; une erreur garde toute la saisie.
+// Suites d'une action, traitées par l'écran de la grille.
+interface PanelActions {
+  readonly onDone: (result: DayActionDone) => void;
+  readonly onStale: () => void;
+}
+
+// requires : `slot` est le créneau libre sélectionné dans la grille.
+// assigns  : rien.
+// ensures  : renvoie la valeur de départ des champs du créneau.
+function slotDraft(slot: FreeSlot): DayDraft {
+  return {
+    day: slot.day,
+    startHour: String(slot.hour),
+    durationHours: String(slot.duration),
+  };
+}
+
+// requires : `slot` est le créneau libre activé dans la grille.
+// assigns  : crée ou place une tâche, selon le choix, à l'envoi.
+// ensures  : propose d'abord de créer une tâche sur ce créneau, puis d'y placer une tâche
+//            existante ; ces dernières ne sont chargées que si on les demande.
 export function PlacePanel({
-  day,
-  hour,
+  slot,
   onDone,
   onStale,
   onClose,
-}: {
-  day: string;
-  hour: number;
-  onDone: (result: DayActionDone) => void;
-  onStale: () => void;
-  onClose: () => void;
-}): ReactNode {
+}: PanelActions & { slot: FreeSlot; onClose: () => void }): ReactNode {
+  const [existing, setExisting] = useState(false);
+  return (
+    <PlanningPanel
+      title={`Placer une tâche, ${formatDay(slot.day)} à ${formatHour(slot.hour)}`}
+      onClose={onClose}
+    >
+      <div role="group" aria-label="Tâche à placer" className="choice">
+        <button
+          type="button"
+          className="secondary"
+          aria-pressed={!existing}
+          onClick={() => {
+            setExisting(false);
+          }}
+        >
+          Nouvelle tâche
+        </button>
+        <button
+          type="button"
+          className="secondary"
+          aria-pressed={existing}
+          onClick={() => {
+            setExisting(true);
+          }}
+        >
+          Tâche existante
+        </button>
+      </div>
+      {existing ? (
+        <ExistingTask slot={slot} onDone={onDone} onStale={onStale} />
+      ) : (
+        <NewTask slot={slot} onDone={onDone} onStale={onStale} />
+      )}
+      <p>
+        <Link href="/tasks/new">Créer une tâche sur plusieurs jours</Link>
+      </p>
+    </PlanningPanel>
+  );
+}
+
+// requires : `slot` est le créneau libre activé dans la grille.
+// assigns  : crée la tâche, avec ce seul jour, à l'envoi.
+// ensures  : affiche le titre, la description, la priorité et le créneau ; une erreur garde toute
+//            la saisie.
+function NewTask({ slot, onDone, onStale }: PanelActions & { slot: FreeSlot }): ReactNode {
+  const [title, setTitle] = useState("");
+  const [description, setDescription] = useState("");
+  const [priority, setPriority] = useState<Priority>("medium");
+  const { pending, error, run } = useDayAction(onDone, onStale);
+  const fields = error?.fields ?? {};
+
+  return (
+    <>
+      {error === null ? null : (
+        <p role="alert" className="message error">
+          {error.message}
+        </p>
+      )}
+      <SlotForm
+        label="Créer une tâche"
+        initial={slotDraft(slot)}
+        error={fields.dayRows?.[0]}
+        pending={pending}
+        submitLabel="Créer la tâche"
+        onSubmit={(draft) => {
+          run(() =>
+            createTaskInSlot(getBrowserSessionManager(), { title, description, priority }, draft),
+          );
+        }}
+      >
+        <TitleField value={title} onChange={setTitle} error={fields.title} />
+        <DescriptionField
+          value={description}
+          onChange={setDescription}
+          error={fields.description}
+        />
+        <PriorityField value={priority} onChange={setPriority} />
+      </SlotForm>
+    </>
+  );
+}
+
+// requires : `slot` est le créneau libre activé dans la grille.
+// assigns  : charge les tâches ; place la tâche choisie à l'envoi.
+// ensures  : affiche le choix d'une tâche et de son créneau ; une erreur garde toute la saisie.
+function ExistingTask({ slot, onDone, onStale }: PanelActions & { slot: FreeSlot }): ReactNode {
   const selectId = useId();
   const [taskId, setTaskId] = useState("");
   const [choices, setChoices] = useState<Choices>({
@@ -95,10 +194,7 @@ export function PlacePanel({
 
   const { items, nextCursor, loading } = choices;
   return (
-    <PlanningPanel
-      title={`Placer une tâche, ${formatDay(day)} à ${formatHour(hour)}`}
-      onClose={onClose}
-    >
+    <>
       {choices.error === undefined ? null : (
         <p role="alert" className="message error">
           {choices.error}
@@ -111,7 +207,7 @@ export function PlacePanel({
       {items.length === 0 ? null : (
         <SlotForm
           label="Placer une tâche"
-          initial={{ day, startHour: String(hour), durationHours: "1" }}
+          initial={slotDraft(slot)}
           error={error?.slot === true ? error.message : undefined}
           pending={pending}
           submitLabel="Placer"
@@ -158,9 +254,6 @@ export function PlacePanel({
           )}
         </SlotForm>
       )}
-      <p>
-        <Link href="/tasks/new">Créer une nouvelle tâche</Link>
-      </p>
-    </PlanningPanel>
+    </>
   );
 }

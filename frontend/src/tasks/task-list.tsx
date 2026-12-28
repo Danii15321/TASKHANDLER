@@ -98,7 +98,9 @@ export function TaskList(): ReactNode {
   return (
     <div aria-busy={loading}>
       <p>
-        <Link href="/tasks/new">Nouvelle tâche</Link>
+        <Link href="/tasks/new" className="button">
+          Nouvelle tâche
+        </Link>
       </p>
       {error === undefined ? null : (
         <p role="alert" className="message error">
@@ -111,6 +113,8 @@ export function TaskList(): ReactNode {
         <ul className="task-list">
           {items.map((task) => (
             <li key={task.id}>
+              {/* Même couleur que dans la semaine ; la priorité est aussi écrite dessous. */}
+              <span aria-hidden="true" className={`swatch priority-${task.priority}`} />
               {/* Titre inséré comme du texte : React l'échappe, aucune balise n'est interprétée.
                   L'identifiant, un UUID validé, est la seule donnée de l'API dans le lien. */}
               <Link href={`/tasks/${task.id}`} className="task-title">

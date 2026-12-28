@@ -12,7 +12,14 @@ import {
   planningErrorMessage,
   removeTaskDay,
 } from "@/planning/planning-actions";
-import { buildRows, locate, moveCursor, type Cursor } from "@/planning/planning-layout";
+import {
+  buildRows,
+  firstFreeSlot,
+  isFreeRange,
+  locate,
+  moveCursor,
+  type Cursor,
+} from "@/planning/planning-layout";
 import {
   addDays,
   daysOf,
@@ -131,6 +138,13 @@ describe("semaines", () => {
       "2026-03-29",
     ]);
     expect(formatPeriod(WEEK)).toBe("Du 28 décembre 2026 au 3 janvier 2027");
+    // Le mois et l'année communs aux deux bornes ne sont écrits qu'une fois.
+    expect(formatPeriod({ start: "2027-01-04", end: "2027-01-10" })).toBe(
+      "Du 4 au 10 janvier 2027",
+    );
+    expect(formatPeriod({ start: "2027-06-28", end: "2027-07-04" })).toBe(
+      "Du 28 juin au 4 juillet 2027",
+    );
   });
 
   // requires : rien.
@@ -182,6 +196,45 @@ describe("disposition", () => {
     );
 
     expect(titles).toEqual([["Active", "Bord à bord"], ["Annulée"]]);
+  });
+});
+
+describe("créneaux libres", () => {
+  const rows = buildRows(
+    [MONDAY, TUESDAY],
+    [entry({ start_hour: 10, duration_hours: 2 }), entry({ start_hour: 23, duration_hours: 1 })],
+  );
+
+  // requires : rien.
+  // assigns  : rien.
+  // ensures  : une plage est libre dans les deux sens et bord à bord, jamais à travers une tâche.
+  test.each([
+    [8, 9, true],
+    [13, 12, true],
+    [9, 10, false],
+    [13, 11, false],
+    [9, 12, false],
+  ])("de %i h à %i h : %s", (from, to, expected) => {
+    expect(isFreeRange(rows, MONDAY, from, to)).toBe(expected);
+  });
+
+  // requires : rien.
+  // assigns  : rien.
+  // ensures  : propose l'heure visée, la suivante si elle est prise, puis 8 h le lendemain ; rien
+  //            si aucun jour affiché n'est à venir.
+  test("propose la prochaine heure libre", () => {
+    expect(firstFreeSlot(rows, { day: MONDAY, hour: 9 })).toEqual({
+      day: MONDAY,
+      lane: 0,
+      hour: 9,
+    });
+    expect(firstFreeSlot(rows, { day: MONDAY, hour: 10 })?.hour).toBe(12);
+    expect(firstFreeSlot(rows, { day: MONDAY, hour: 23 })).toEqual({
+      day: TUESDAY,
+      lane: 0,
+      hour: 8,
+    });
+    expect(firstFreeSlot(rows, { day: "2027-01-10", hour: 9 })).toBeUndefined();
   });
 });
 

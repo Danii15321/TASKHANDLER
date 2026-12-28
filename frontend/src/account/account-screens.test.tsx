@@ -77,7 +77,7 @@ describe("connexion", () => {
     await user.click(screen.getByRole("button", { name: "Se connecter" }));
 
     await waitFor(() => {
-      expect(router.replace).toHaveBeenCalledWith("/tasks");
+      expect(router.replace).toHaveBeenCalledWith("/planning");
     });
     expect(manager.login).toHaveBeenCalledWith({ email: EMAIL, password: PASSWORD });
   });

@@ -1,13 +1,13 @@
 // @vitest-environment jsdom
 // Tests de l'écran de la grille dans un DOM simulé, face à une fausse API qui garde un état et
 // refuse les chevauchements : chaque parcours se fait au clavier, sauf mention contraire.
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { StrictMode } from "react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import { ApiError, type ApiErrorKind } from "@/api/errors";
-import type { DayStatus, TaskDayRead, TaskDaySlot, TaskRead } from "@/api/schemas";
+import type { DayStatus, TaskCreate, TaskDayRead, TaskDaySlot, TaskRead } from "@/api/schemas";
 import { PLANNING_MESSAGES } from "@/planning/planning-actions";
 import {
   PLANNING_HIDDEN_MESSAGE,
@@ -31,6 +31,7 @@ const XSS_TITLE = "<img src=x onerror=alert(1)>";
 const XSS_DESCRIPTION = "<script>alert(1)</script> [lien](javascript:alert(1))";
 const REVISION = "00000000-0000-4000-8000-000000000001";
 const SPORT = "00000000-0000-4000-8000-000000000002";
+const CREATED = "00000000-0000-4000-8000-000000000003";
 const MONDAY = "2026-12-28";
 const TUESDAY = "2026-12-29";
 
@@ -133,6 +134,23 @@ function handle(call: ApiCall): unknown {
         })),
     );
     return { start, end, entries };
+  }
+  if (id === "" && call.method === "POST") {
+    const body = call.body as TaskCreate;
+    const slots = body.days.map((slot) => ({
+      ...planned(slot.day, slot.start_hour, slot.duration_hours),
+    }));
+    addTask(CREATED, body.title, [], body.description);
+    try {
+      for (const slot of slots) {
+        store(CREATED, slot);
+      }
+    } catch (error) {
+      // Comme l'API : une création en conflit n'enregistre rien.
+      tasks.delete(CREATED);
+      throw error;
+    }
+    return getTask(CREATED);
   }
   if (id === "") {
     const second = url.searchParams.has("cursor");
@@ -361,7 +379,7 @@ describe("navigation", () => {
     await tabToGrid(user);
 
     await user.keyboard("{PageDown}");
-    await screen.findByRole("heading", { name: "Du 4 janvier 2027 au 10 janvier 2027" });
+    await screen.findByRole("heading", { name: "Du 4 au 10 janvier 2027" });
     await waitFor(() => {
       expect(focused()).toBe("Libre, lundi 4 janvier 2027, 09:00 : placer une tâche");
     });
@@ -379,6 +397,7 @@ describe("navigation", () => {
   //            désactive « Semaine suivante ».
   test("borne la navigation aux jours admis", async () => {
     const user = await openScreen();
+    await user.click(screen.getByRole("button", { name: "Aller à" }));
     const date = screen.getByLabelText("Semaine du");
     const show = screen.getByRole("button", { name: "Afficher" });
     const reads = gridReads();
@@ -390,18 +409,21 @@ describe("navigation", () => {
 
     fireEvent.change(date, { target: { value: "2100-12-31" } });
     await user.click(show);
-    await screen.findByRole("heading", { name: "Du 27 décembre 2100 au 31 décembre 2100" });
+    await screen.findByRole("heading", { name: "Du 27 au 31 décembre 2100" });
     expect(screen.getAllByRole("rowheader")).toHaveLength(5);
+    // Le menu s'est refermé ; le focus, sinon perdu avec lui, est dans la grille.
+    expect(screen.queryByLabelText("Semaine du")).toBeNull();
+    expect(screen.getByRole("grid").contains(document.activeElement)).toBe(true);
     expect(screen.getByRole("button", { name: "Semaine suivante" })).toHaveProperty(
       "disabled",
       true,
     );
 
     await user.click(screen.getByRole("button", { name: "Semaine précédente" }));
-    await screen.findByRole("heading", { name: /^Du 20 décembre 2100/ });
+    await screen.findByRole("heading", { name: /^Du 20 au 26 décembre 2100/ });
     await user.click(screen.getByRole("button", { name: "Semaine suivante" }));
-    await screen.findByRole("heading", { name: /^Du 27 décembre 2100/ });
-    await user.click(screen.getByRole("button", { name: "Cette semaine" }));
+    await screen.findByRole("heading", { name: /^Du 27 au 31 décembre 2100/ });
+    await user.click(screen.getByRole("button", { name: "Aujourd’hui" }));
     await screen.findByRole("heading", { name: /^Du 28 décembre 2026/ });
   });
 
@@ -435,11 +457,13 @@ describe("navigation", () => {
 
     await user.click(screen.getByRole("button", { name: "Semaine suivante" }));
     await user.click(screen.getByRole("button", { name: "Semaine suivante" }));
-    await screen.findByRole("heading", { name: /^Du 11 janvier 2027/ });
+    await screen.findByRole("heading", { name: /^Du 11 au 17 janvier 2027/ });
     release?.();
     await new Promise((resolve) => setTimeout(resolve, 20));
 
-    expect(screen.getByRole("heading", { level: 2 }).textContent).toContain("11 janvier 2027");
+    expect(screen.getByRole("heading", { level: 2 }).textContent).toContain(
+      "11 au 17 janvier 2027",
+    );
   });
 
   // requires : rien.
@@ -448,7 +472,10 @@ describe("navigation", () => {
   test("filtre par statut et par priorité", async () => {
     const user = await openScreen();
 
+    await user.click(screen.getByRole("button", { name: "Statuts" }));
     await user.click(screen.getByRole("checkbox", { name: "Terminé" }));
+    // Menu fermé, le bouton rappelle qu'un filtre est actif.
+    expect(screen.getByRole("button", { name: "Statuts (1)" })).toBeDefined();
     await waitFor(() => {
       expect(screen.queryByRole("button", { name: /^Réviser/ })).toBeNull();
     });
@@ -458,6 +485,9 @@ describe("navigation", () => {
         "&status=done&priority=high",
       );
     });
+    // Cocher une priorité a refermé le menu des statuts.
+    expect(screen.queryByRole("checkbox", { name: "Terminé" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Statuts (1)" }));
     await user.click(screen.getByRole("checkbox", { name: "Terminé" }));
     expect(await screen.findByRole("button", { name: /^Réviser/ })).toBeDefined();
   });
@@ -475,6 +505,9 @@ describe("placer une tâche", () => {
     expect(focused()).toBe("Placer une tâche, mardi 29 décembre 2026 à 09:00");
 
     await user.tab();
+    await user.tab();
+    expect(focused()).toBe("Tâche existante");
+    await user.keyboard("{Enter}");
     const choice = await screen.findByLabelText("Tâche");
     choice.focus();
     await user.selectOptions(choice, "Réviser");
@@ -505,6 +538,7 @@ describe("placer une tâche", () => {
     const before = cellNames();
     const reads = gridReads();
     await user.click(screen.getByRole("button", { name: /^Libre, mardi 29.*17:00/ }));
+    await user.click(screen.getByRole("button", { name: "Tâche existante" }));
     await user.selectOptions(await screen.findByLabelText("Tâche"), "Réviser");
     await user.selectOptions(screen.getByLabelText("Durée"), "2 heures");
     await user.click(screen.getByRole("button", { name: "Placer" }));
@@ -530,6 +564,7 @@ describe("placer une tâche", () => {
   test("signale une saisie invalide", async () => {
     const user = await openScreen();
     await user.click(screen.getByRole("button", { name: /^Libre, mardi 29.*23:00/ }));
+    await user.click(screen.getByRole("button", { name: "Tâche existante" }));
     await screen.findByLabelText("Tâche");
     await user.click(screen.getByRole("button", { name: "Placer" }));
     expect((await screen.findByRole("alert")).textContent).toBe(PLANNING_MESSAGES.chooseTask);
@@ -548,6 +583,7 @@ describe("placer une tâche", () => {
   test("propose plus de tâches", async () => {
     const user = await openScreen();
     await user.click(screen.getByRole("button", { name: /^Libre, mardi 29.*07:00/ }));
+    await user.click(screen.getByRole("button", { name: "Tâche existante" }));
     const more = await screen.findByRole("button", { name: "Proposer plus de tâches" });
     failures = [{ method: "GET", match: "cursor", kind: "timeout" }];
     await user.click(more);
@@ -568,6 +604,7 @@ describe("placer une tâche", () => {
     const user = await openScreen();
     await tabToGrid(user);
     await user.keyboard("{Enter}");
+    await user.click(screen.getByRole("button", { name: "Tâche existante" }));
     expect(await screen.findByText("Aucune tâche à placer pour l’instant.")).toBeDefined();
     expect(screen.getByRole("link").getAttribute("href")).toBe("/tasks/new");
     await user.keyboard("{Escape}");
@@ -579,6 +616,7 @@ describe("placer une tâche", () => {
       kind: "network" as const,
     }));
     await user.keyboard("{Enter}");
+    await user.click(screen.getByRole("button", { name: "Tâche existante" }));
     expect((await screen.findByRole("alert")).textContent).toContain("Connexion impossible");
   });
 
@@ -587,14 +625,206 @@ describe("placer une tâche", () => {
   // ensures  : avec un filtre actif, l'annonce prévient que la tâche placée peut être masquée.
   test("prévient qu'un filtre peut masquer le résultat", async () => {
     const user = await openScreen();
+    await user.click(screen.getByRole("button", { name: "Statuts" }));
     await user.click(screen.getByRole("checkbox", { name: "Terminé" }));
     await user.click(screen.getByRole("button", { name: /^Libre, mardi 29.*07:00/ }));
+    await user.click(screen.getByRole("button", { name: "Tâche existante" }));
     await user.selectOptions(await screen.findByLabelText("Tâche"), "Réviser");
     await user.click(screen.getByRole("button", { name: "Placer" }));
 
     await waitFor(() => {
       expect(screen.getByRole("status").textContent).toContain(PLANNING_HIDDEN_MESSAGE);
     });
+  });
+});
+
+describe("créer une tâche depuis la grille", () => {
+  // requires : `name` désigne une heure libre affichée.
+  // assigns  : rien.
+  // ensures  : renvoie la case.
+  function free(name: RegExp): HTMLElement {
+    return screen.getByRole("button", { name });
+  }
+
+  // requires : les cases sont affichées ; `target` est l'endroit où le bouton est relâché.
+  // assigns  : simule un glissement à la souris (ou au doigt) de `from` jusqu'à `over`.
+  // ensures  : les événements sont ceux du navigateur, dans l'ordre.
+  function dragOver(
+    from: HTMLElement,
+    over: readonly HTMLElement[],
+    target: HTMLElement,
+    pointerType = "mouse",
+  ): void {
+    fireEvent.pointerDown(from, { button: 0, pointerType });
+    for (const cell of over) {
+      // React déduit `pointerenter` de `pointerover`.
+      fireEvent.pointerOver(cell, { pointerType });
+    }
+    fireEvent.pointerUp(target, { pointerType });
+  }
+
+  // requires : rien.
+  // assigns  : rien hors du DOM simulé.
+  // ensures  : activer une heure libre propose une nouvelle tâche sur ce créneau ; créée, elle
+  //            apparaît dans la grille avec le focus, et une seule écriture est partie.
+  test("crée la tâche sur l'heure choisie", async () => {
+    const user = await openScreen();
+    await user.click(free(/^Libre, mardi 29.*14:00/));
+    await user.type(screen.getByLabelText("Titre"), "Dentiste");
+    await user.type(screen.getByLabelText("Description"), "Apporter la carte");
+    await user.selectOptions(screen.getByLabelText("Priorité"), "Haute");
+    await user.click(screen.getByRole("button", { name: "Créer la tâche" }));
+
+    await waitFor(() => {
+      expect(focused()).toMatch(/^Dentiste, mardi 29 décembre 2026, 14:00 – 15:00/);
+    });
+    expect(screen.getByRole("status").textContent).toBe(
+      "Tâche créée le mardi 29 décembre 2026, 14:00 – 15:00.",
+    );
+    const posts = manager.request.mock.calls
+      .map((call) => call[0] as ApiCall)
+      .filter((call) => call.method === "POST");
+    expect(posts.map((call) => call.body)).toEqual([
+      {
+        title: "Dentiste",
+        description: "Apporter la carte",
+        priority: "high",
+        days: [{ day: TUESDAY, start_hour: 14, duration_hours: 1 }],
+      },
+    ]);
+    // La description reste absente de la grille.
+    expect(document.body.textContent).not.toContain("Apporter la carte");
+  });
+
+  // requires : rien.
+  // assigns  : rien hors du DOM simulé.
+  // ensures  : une saisie vide n'envoie rien et signale chaque champ ; un conflit garde la saisie
+  //            et relit la grille.
+  test("signale une saisie incomplète, puis un conflit", async () => {
+    const user = await openScreen();
+    await user.click(free(/^Libre, mardi 29.*17:00/));
+    await user.click(screen.getByRole("button", { name: "Créer la tâche" }));
+    expect((await screen.findByRole("alert")).textContent).toBe(TASK_MESSAGES.fixFields);
+    expect(screen.getByLabelText("Titre").getAttribute("aria-invalid")).toBe("true");
+    expect(screen.getByLabelText("Description").getAttribute("aria-invalid")).toBe("true");
+    expect(writes()).toEqual([]);
+
+    const reads = gridReads();
+    await user.type(screen.getByLabelText("Titre"), "Piscine");
+    await user.type(screen.getByLabelText("Description"), "Avec Zoé");
+    await user.selectOptions(screen.getByLabelText("Durée"), "2 heures");
+    await user.click(screen.getByRole("button", { name: "Créer la tâche" }));
+    expect((await screen.findByText(PLANNING_MESSAGES.conflict)).getAttribute("role")).toBe(
+      "alert",
+    );
+    await waitFor(() => {
+      expect(gridReads()).toBe(reads + 1);
+    });
+    expect(screen.getByLabelText("Titre")).toHaveProperty("value", "Piscine");
+    expect(screen.queryByRole("button", { name: /^Piscine/ })).toBeNull();
+  });
+
+  // requires : rien.
+  // assigns  : rien hors du DOM simulé.
+  // ensures  : glisser vers la gauche ou la droite ouvre le créneau couvert, qui reste marqué.
+  test("prend la durée de la sélection à la souris", async () => {
+    await openScreen();
+    const cells = ["15", "14", "13"].map((hour) =>
+      free(new RegExp(`^Libre, mardi 29.*${hour}:00`)),
+    ) as [HTMLElement, HTMLElement, HTMLElement];
+    dragOver(cells[0], cells.slice(1), cells[2]);
+
+    expect(screen.getByLabelText("Début")).toHaveProperty("value", "13");
+    expect(screen.getByLabelText("Durée")).toHaveProperty("value", "3");
+    expect(cells.every((cell) => cell.classList.contains("selected"))).toBe(true);
+  });
+
+  // requires : rien.
+  // assigns  : rien hors du DOM simulé.
+  // ensures  : la sélection n'enjambe pas une tâche et ne change pas de jour ; relâchée hors de la
+  //            grille, interrompue ou faite au doigt, elle n'ouvre rien.
+  test("borne et abandonne la sélection", async () => {
+    await openScreen();
+    const before = free(/^Libre, lundi 28.*07:00/);
+    dragOver(before, [free(/^Libre, lundi 28.*10:00/)], before);
+    dragOver(before, [free(/^Libre, mardi 29.*08:00/)], before);
+    const start = free(/^Libre, mardi 29.*13:00/);
+    const end = free(/^Libre, mardi 29.*14:00/);
+    dragOver(start, [end], document.body);
+    dragOver(start, [end], end, "touch");
+    fireEvent.pointerDown(start, { button: 0, pointerType: "mouse" });
+    fireEvent.pointerOver(end, { pointerType: "mouse" });
+    expect(end.classList.contains("selected")).toBe(true);
+    fireEvent.pointerCancel(window);
+
+    expect(end.classList.contains("selected")).toBe(false);
+    expect(screen.queryByRole("form", { name: "Créer une tâche" })).toBeNull();
+  });
+
+  // requires : rien.
+  // assigns  : rien hors du DOM simulé.
+  // ensures  : « Nouvelle tâche » propose la prochaine heure libre d'aujourd'hui ; dans une
+  //            semaine passée, la case du curseur.
+  test("propose la prochaine heure libre", async () => {
+    addTask(SPORT, "Sport", [planned(MONDAY, 12, 2)]);
+    const user = await openScreen();
+    await user.click(screen.getByRole("button", { name: "Nouvelle tâche" }));
+    expect(focused()).toBe("Placer une tâche, lundi 28 décembre 2026 à 14:00");
+
+    await user.click(screen.getByRole("button", { name: "Fermer" }));
+    await user.click(screen.getByRole("button", { name: "Semaine précédente" }));
+    await screen.findByRole("heading", { name: "Du 21 au 27 décembre 2026" });
+    await user.click(screen.getByRole("button", { name: "Nouvelle tâche" }));
+    expect(focused()).toBe("Placer une tâche, lundi 21 décembre 2026 à 14:00");
+  });
+});
+
+describe("heure courante", () => {
+  // requires : rien.
+  // assigns  : rien hors du DOM simulé.
+  // ensures  : la colonne de l'heure est signalée et le trait n'est dessiné que sur aujourd'hui,
+  //            y compris au milieu d'une tâche.
+  test("est signalée dans la grille", async () => {
+    addTask(SPORT, "Sport", [planned(MONDAY, 11, 3)]);
+    await openScreen();
+
+    const current = screen
+      .getAllByRole("columnheader")
+      .filter((header) => header.getAttribute("aria-current") === "time");
+    expect(current.map((header) => header.textContent)).toEqual(["12 h"]);
+    const lines = document.querySelectorAll("svg.now-line");
+    expect(lines).toHaveLength(1);
+    // 12 h, une heure après le début d'une tâche de trois heures.
+    expect(lines[0]?.getAttribute("viewBox")).toBe("0 0 180 1");
+    expect(lines[0]?.querySelector("line")?.getAttribute("x1")).toBe("60");
+    expect(document.querySelector("[style]")).toBeNull();
+  });
+
+  // requires : rien.
+  // assigns  : avance l'horloge simulée au-delà de minuit.
+  // ensures  : un onglet laissé ouvert change de jour courant tout seul.
+  test("suit l'horloge après minuit", async () => {
+    vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] });
+    vi.setSystemTime(new Date(2026, 11, 28, 23, 59, 50));
+    render(<PlanningScreen />);
+    await vi.waitFor(() => {
+      expect(screen.getAllByRole("rowheader")[0]?.getAttribute("aria-current")).toBe("date");
+    });
+    act(() => {
+      vi.advanceTimersByTime(30_000);
+    });
+    const days = screen.getAllByRole("rowheader");
+    expect(days[0]?.getAttribute("aria-current")).toBeNull();
+    expect(days[1]?.getAttribute("aria-current")).toBe("date");
+  });
+
+  // requires : rien.
+  // assigns  : rien hors du DOM simulé.
+  // ensures  : une tâche de nuit rend leur largeur aux heures de nuit, pour rester lisible.
+  test("élargit la nuit quand elle est occupée", async () => {
+    addTask(SPORT, "Sport", [planned(TUESDAY, 3, 1)]);
+    await openScreen();
+    expect(screen.getByRole("grid").className).toBe("planning night-open");
   });
 });
 
@@ -617,7 +847,7 @@ describe("modifier un jour", () => {
     fireEvent.change(screen.getByLabelText("Date"), { target: { value: "2027-01-06" } });
     await user.click(screen.getByRole("button", { name: "Déplacer" }));
 
-    await screen.findByRole("heading", { name: /^Du 4 janvier 2027/ });
+    await screen.findByRole("heading", { name: /^Du 4 au 10 janvier 2027/ });
     await waitFor(() => {
       expect(focused()).toMatch(/^Réviser, mercredi 6 janvier 2027, 08:00/);
     });

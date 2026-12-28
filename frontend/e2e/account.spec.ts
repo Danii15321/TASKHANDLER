@@ -3,7 +3,14 @@ import { readFile } from "node:fs/promises";
 
 import { linkSentTo } from "./api";
 import { emailOf, password } from "./environment";
-import { createTask, expect, expectNoReadableSecret, logIn, test } from "./fixtures";
+import {
+  createTask,
+  expect,
+  expectNoReadableSecret,
+  logIn,
+  openAccountMenu,
+  test,
+} from "./fixtures";
 
 const NEW_PASSWORD_SUFFIX = "-nouveau";
 
@@ -42,6 +49,7 @@ test("inscription, mot de passe, export et suppression", async ({ openBrowser })
     await other.goto("/tasks");
     await expect(other.getByRole("link", { name: title })).toBeVisible();
 
+    await openAccountMenu(page);
     await page.getByRole("link", { name: "Mon compte" }).click();
     await expect(page.getByText(email)).toBeVisible();
     await page.getByLabel("Mot de passe actuel").fill("mauvais mot de passe");

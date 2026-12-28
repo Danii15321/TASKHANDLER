@@ -12,6 +12,7 @@ import {
   API_PREFIX,
   MAX_PLANNING_DAYS,
   PlanningResponseSchema,
+  TaskReadSchema,
   TaskDayReadSchema,
   type DayStatus,
   type PlanningEntry,
@@ -27,8 +28,12 @@ import {
   isTaskId,
   loadTask,
   taskErrorMessage,
+  TASK_MESSAGES,
   taskPath,
+  validateTaskDraft,
   type DayDraft,
+  type TaskDraft,
+  type TaskFieldErrors,
   type TaskSession,
 } from "@/tasks/task-actions";
 import { formatDay, formatSlot, STATUS_LABELS } from "@/tasks/task-format";
@@ -74,6 +79,8 @@ export type DayActionResult =
       readonly message: string;
       // Vrai si l'erreur vient de la saisie du créneau : elle se rattache à ses champs.
       readonly slot?: boolean;
+      // Erreurs de chaque champ, à la création d'une tâche.
+      readonly fields?: TaskFieldErrors;
       // Vrai si la grille affichée peut être dépassée et doit être relue.
       readonly stale: boolean;
     };
@@ -330,6 +337,46 @@ export async function removeTaskDay(
     status: "done",
     message: `Tâche retirée du ${formatDay(entry.day)}.`,
     day: entry.day,
+    hour,
+  };
+}
+
+// requires : `session` est le gestionnaire de l'onglet ; `draft` la saisie du panneau, avec le seul
+//            créneau `slot`.
+// assigns  : envoie `POST /tasks` si la saisie est valide.
+// ensures  : renvoie la réussite et la position de la tâche dans la grille, ou l'échec. Une saisie
+//            refusée n'envoie rien et porte l'erreur de chaque champ. Les contrôles sont ceux du
+//            formulaire complet : une tâche créée ici n'échappe à aucune limite.
+export async function createTaskInSlot(
+  session: TaskSession,
+  draft: Omit<TaskDraft, "days">,
+  slot: DayDraft,
+): Promise<DayActionResult> {
+  const checked = validateTaskDraft({ ...draft, days: [slot] });
+  if ("fields" in checked) {
+    return {
+      status: "error",
+      message: TASK_MESSAGES.fixFields,
+      fields: checked.fields,
+      stale: false,
+    };
+  }
+  try {
+    await session.request({
+      method: "POST",
+      path: `${API_PREFIX}/tasks`,
+      schema: TaskReadSchema,
+      body: checked.body,
+    });
+  } catch (error) {
+    return failure(error, PLANNING_MESSAGES.conflict);
+  }
+  // Saisie déjà validée : ces conversions ne peuvent pas échouer.
+  const hour = Number(slot.startHour);
+  return {
+    status: "done",
+    message: `Tâche créée le ${formatDay(slot.day)}, ${formatSlot(hour, Number(slot.durationHours))}.`,
+    day: slot.day,
     hour,
   };
 }

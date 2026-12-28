@@ -5,7 +5,7 @@
 import { AxeBuilder } from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 
-import { createTask, expect, logIn, test } from "./fixtures";
+import { createTask, expect, logIn, openAccountMenu, test } from "./fixtures";
 
 const WCAG_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"];
 
@@ -78,6 +78,12 @@ test("pages privées", async ({ openBrowser }) => {
   await expectAccessible(page);
 
   await page.getByRole("link", { name: "Ma semaine" }).click();
+  await expect(page.getByRole("grid")).toBeVisible();
+  for (const menu of ["Statuts", "Aller à"]) {
+    await page.getByRole("button", { name: menu }).click();
+    await expectAccessible(page);
+    await page.keyboard.press("Escape");
+  }
   await page.getByRole("button", { name: title }).click();
   await expect(page.getByRole("form", { name: "Changer le statut" })).toBeVisible();
   await expectAccessible(page);
@@ -86,9 +92,16 @@ test("pages privées", async ({ openBrowser }) => {
     .getByRole("button", { name: /^Libre/ })
     .first()
     .click();
+  await page.getByRole("button", { name: "Créer la tâche" }).click();
+  await expect(page.getByRole("form", { name: "Créer une tâche" })).toBeVisible();
+  await expect(page.getByRole("alert").first()).toBeVisible();
+  await expectAccessible(page);
+  await page.getByRole("button", { name: "Tâche existante" }).click();
   await expect(page.getByRole("form", { name: "Placer une tâche" })).toBeVisible();
   await expectAccessible(page);
 
+  await openAccountMenu(page);
+  await expectAccessible(page);
   await page.getByRole("link", { name: "Mon compte" }).click();
   await expect(page.getByLabel("Mot de passe actuel")).toBeVisible();
   await page.getByRole("button", { name: "Changer mon mot de passe" }).click();

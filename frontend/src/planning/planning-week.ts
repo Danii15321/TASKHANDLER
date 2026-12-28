@@ -14,14 +14,17 @@ export interface Period {
 export const DAYS_PER_WEEK = 7;
 const MILLISECONDS_PER_DAY = 86_400_000;
 
-// En-tête d'une ligne, par exemple « lun. 28 déc. ».
-const SHORT_DAY_FORMAT = new Intl.DateTimeFormat("fr-FR", {
-  weekday: "short",
+// Éléments de l'en-tête d'une ligne : « lundi », « 28 », « déc. ».
+const WEEKDAY_FORMAT = new Intl.DateTimeFormat("fr-FR", { weekday: "long", timeZone: "UTC" });
+const DAY_NUMBER_FORMAT = new Intl.DateTimeFormat("fr-FR", { day: "numeric", timeZone: "UTC" });
+const SHORT_MONTH_FORMAT = new Intl.DateTimeFormat("fr-FR", { month: "short", timeZone: "UTC" });
+// Bornes de la période affichée, par exemple « 28 décembre 2026 », ou « 28 décembre » quand
+// l'année de l'autre borne suffit.
+const DAY_MONTH_FORMAT = new Intl.DateTimeFormat("fr-FR", {
   day: "numeric",
-  month: "short",
+  month: "long",
   timeZone: "UTC",
 });
-// Bornes de la période affichée, par exemple « 28 décembre 2026 ».
 const LONG_DATE_FORMAT = new Intl.DateTimeFormat("fr-FR", { dateStyle: "long", timeZone: "UTC" });
 
 // requires : `day` est un jour `AAAA-MM-JJ` réel.
@@ -85,16 +88,36 @@ export function daysOf(period: Period): readonly string[] {
   return Array.from({ length: periodLength(period) }, (_, index) => addDays(period.start, index));
 }
 
+// Jour découpé pour l'en-tête d'une ligne, où le numéro est mis en valeur.
+export interface DayParts {
+  readonly weekday: string;
+  readonly number: string;
+  readonly month: string;
+}
+
 // requires : `day` est un jour réel.
 // assigns  : rien.
-// ensures  : renvoie le jour abrégé, pour l'en-tête d'une ligne.
-export function formatShortDay(day: string): string {
-  return SHORT_DAY_FORMAT.format(utcDate(day));
+// ensures  : renvoie le jour de la semaine, le numéro et le mois abrégé.
+export function dayParts(day: string): DayParts {
+  const date = utcDate(day);
+  return {
+    weekday: WEEKDAY_FORMAT.format(date),
+    number: DAY_NUMBER_FORMAT.format(date),
+    month: SHORT_MONTH_FORMAT.format(date),
+  };
 }
 
 // requires : la période est dans l'ordre.
 // assigns  : rien.
-// ensures  : renvoie la période en toutes lettres.
+// ensures  : renvoie la période en toutes lettres, sans répéter le mois ni l'année communs aux
+//            deux bornes : « Du 4 au 10 janvier 2027 ».
 export function formatPeriod(period: Period): string {
-  return `Du ${LONG_DATE_FORMAT.format(utcDate(period.start))} au ${LONG_DATE_FORMAT.format(utcDate(period.end))}`;
+  const start = utcDate(period.start);
+  const end = LONG_DATE_FORMAT.format(utcDate(period.end));
+  // Les chaînes `AAAA-MM-JJ` commencent par l'année, puis le mois.
+  if (period.start.slice(0, 7) === period.end.slice(0, 7)) {
+    return `Du ${DAY_NUMBER_FORMAT.format(start)} au ${end}`;
+  }
+  const sameYear = period.start.slice(0, 4) === period.end.slice(0, 4);
+  return `Du ${(sameYear ? DAY_MONTH_FORMAT : LONG_DATE_FORMAT).format(start)} au ${end}`;
 }
