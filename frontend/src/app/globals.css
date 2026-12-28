@@ -674,15 +674,25 @@ main > form,
   border-radius: calc(var(--radius) + 0.25rem);
 }
 
-/* Les sept jours se partagent la hauteur de la fenêtre, sans descendre sous une taille lisible. */
+/* Les sept jours se partagent la hauteur de la fenêtre, sans descendre sous une taille lisible.
+   `--around` : hauteur de tout ce qui entoure les sept lignes (en-têtes, barre, marges). */
 .planning {
-  --row: clamp(4rem, calc((100dvh - 13rem) / 7), 8rem);
+  --around: 13rem;
+  --row: clamp(4.5rem, calc((100dvh - var(--around)) / 7), 8rem);
   --day-column: 7.75rem;
   border-collapse: separate;
   border-spacing: 0;
   table-layout: fixed;
   width: 100%;
   min-width: 66rem;
+}
+
+/* Selon la police du système, plus ou moins large, la barre peut passer sur deux lignes sous cette
+   largeur : la place de la seconde ligne est toujours réservée. */
+@media (max-width: 85rem) {
+  .planning {
+    --around: 16rem;
+  }
 }
 
 /* Une tâche de nuit : toutes les heures reprennent la même largeur, pour que son titre se lise. */
@@ -982,8 +992,14 @@ main > form,
   -webkit-line-clamp: 2;
 }
 
+/* Une ligne de plus dès que la hauteur du bloc la contient en entier. */
+@media (min-height: 55rem) {
+  .slot-title {
+    -webkit-line-clamp: 3;
+  }
+}
+
 @media (min-height: 50rem) {
-  .slot-title,
   .slot-task.short:has(.slot-marks:not(:empty)) .slot-title {
     -webkit-line-clamp: 3;
   }

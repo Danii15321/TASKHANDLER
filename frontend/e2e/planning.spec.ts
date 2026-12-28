@@ -1,5 +1,5 @@
 // La semaine à la souris, dans un vrai navigateur : jsdom ne calcule ni largeur ni position.
-import type { Locator } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 
 import { createTask, expect, logIn, test } from "./fixtures";
 
@@ -60,20 +60,32 @@ test("glisser sur trois heures crée une tâche de trois heures", async ({ openB
   await expect(page).toHaveURL("/tasks");
 });
 
+// requires : `page` affiche la semaine.
+// assigns  : rien.
+// ensures  : renvoie la position du bas du tableau, en pixels depuis le haut de la fenêtre.
+async function gridBottom(page: Page): Promise<number> {
+  return page
+    .locator(".planning-scroll")
+    .evaluate((element) => element.getBoundingClientRect().bottom);
+}
+
 // requires : le compte de Bob existe.
 // assigns  : crée une tâche de nuit, supprimée avec le compte en fin d'exécution.
 // ensures  : à 1 280 pixels, les 24 heures sont visibles sans défilement, ni de la page ni du
-//            tableau, et la semaine entière tient dans la hauteur de la fenêtre.
+//            tableau, et la semaine entière tient dans la hauteur de la fenêtre. À 1 024 pixels,
+//            la barre passe sur deux lignes : les sept jours tiennent encore en hauteur.
 test("la semaine entière tient à l'écran", async ({ openBrowser }) => {
   const page = await (await openBrowser()).newPage();
   await page.setViewportSize({ width: 1280, height: 800 });
   await logIn(page, "bob");
-  const frame = await page.locator(".planning-scroll").evaluate((element) => ({
-    overflow: element.scrollWidth - element.clientWidth,
-    bottom: element.getBoundingClientRect().bottom,
-  }));
-  expect(frame.overflow).toBeLessThanOrEqual(0);
-  expect(frame.bottom).toBeLessThanOrEqual(800);
+  const overflow = await page
+    .locator(".planning-scroll")
+    .evaluate((element) => element.scrollWidth - element.clientWidth);
+  expect(overflow).toBeLessThanOrEqual(0);
+  expect(await gridBottom(page)).toBeLessThanOrEqual(800);
+
+  await page.setViewportSize({ width: 1024, height: 768 });
+  expect(await gridBottom(page)).toBeLessThanOrEqual(768);
 
   // Une tâche de nuit élargit ces heures : elle doit être visible sans défiler, même à l'étroit.
   await createTask(page, { title: "Éclipse", description: "Vers le sud", hour: 1 });

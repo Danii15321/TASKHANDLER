@@ -33,6 +33,8 @@ annulée perd la sienne, pour que le reste à faire ressorte.
 ## Étape 2 — Tout faire tenir à l'écran
 
 - La hauteur d'une ligne se calcule sur celle de la fenêtre (`100dvh`), entre deux bornes.
+- La police vient du système, et sa largeur varie : sous 85 rem, la barre peut passer sur deux lignes.
+  La place de la seconde est toujours réservée.
 - Les heures de 0 h à 6 h sont resserrées à 24 pixels, la plus petite cible admise (WCAG 2.5.8).
   Dès qu'une tâche commence la nuit, toutes les colonnes reprennent la même largeur.
 - Une fenêtre plus étroite fait défiler le tableau dans son cadre, jamais la page (WCAG 1.4.10).
